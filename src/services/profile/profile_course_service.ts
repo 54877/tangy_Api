@@ -215,10 +215,11 @@ export const reReviewMyCourseLogic = async ({
   }
 
   if (videoId) {
-    const oldUpload = course.mediaUploads[0];
-    if (oldUpload && oldUpload.uploadId !== videoId) {
-      cleanupTasks.push(deleteCourseFile("videos", oldUpload.path));
-    }
+    cleanupTasks.push(
+      ...course.mediaUploads
+        .filter((oldUpload) => oldUpload.uploadId !== videoId)
+        .map((oldUpload) => deleteCourseFile("videos", oldUpload.path)),
+    );
   }
   await Promise.allSettled(cleanupTasks);
 };
