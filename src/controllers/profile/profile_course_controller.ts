@@ -15,9 +15,7 @@ export const createCourse: JwtAsyncFunction = async (req, res) => {
     content,
     price,
     originalPrice,
-    videoKey,
-    duration,
-    videoTicket,
+    videoId,
     categoryKey,
   } = req.body;
   const parsedTagsKey: unknown = JSON.parse(req.body.tagsKey);
@@ -33,9 +31,7 @@ export const createCourse: JwtAsyncFunction = async (req, res) => {
     price,
     originalPrice,
     image: req.file,
-    videoKey,
-    duration,
-    videoTicket,
+    videoId,
     tagsKey,
     categoryKey,
   });
@@ -63,9 +59,7 @@ export const reReviewMyCourse: JwtAsyncFunction = async (req, res) => {
     content,
     price,
     originalPrice,
-    videoKey,
-    duration,
-    videoTicket,
+    videoId,
     categoryKey,
   } = req.body;
 
@@ -86,9 +80,7 @@ export const reReviewMyCourse: JwtAsyncFunction = async (req, res) => {
     categoryKey,
     tagsKey,
     image,
-    videoKey,
-    duration,
-    videoTicket,
+    videoId,
   });
   success(res, 200);
 };

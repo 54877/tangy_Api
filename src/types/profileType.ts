@@ -20,7 +20,6 @@ export interface CourseType {
   originalPrice: string;
   image: Express.Multer.File | undefined;
   fileName: string;
-  videoKey: string;
   duration: string;
   tagsKey: string[];
   categoryKey: string;

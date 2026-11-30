@@ -4,6 +4,7 @@ import {
   getMyCourseDb,
   updateMyCourseForReviewDb,
   createCourseDb,
+  getReadyMediaUploadForCourse,
 } from "../../repository/profile/profile_course_repository";
 import { AppError } from "../../utils/errors";
 import { getStorageUrl } from "../../utils/supabase/getStorageUrl";
@@ -11,13 +12,8 @@ import { useImageRuler } from "../../utils/image/imageValidation";
 import { uploadCourseImage } from "../../utils/image/uploadCourseImage";
 import { deleteCourseFile } from "../../utils/supabase/removeSupabaseStorage";
 import { validateCourseFields } from "../../utils/courseValidation";
-import {
-  verifyVideoUploadTicket,
-  issueVideoUploadTicket,
-} from "../../utils/videoUploadTicket";
 import { cleanupCourseAfterApiError } from "../../utils/courseErrorCleanup";
 import { CourseType } from "../../types/profileType";
-import fs from "node:fs/promises";
 
 export const createCourseLogic = async ({
   userId,
@@ -27,20 +23,21 @@ export const createCourseLogic = async ({
   price,
   originalPrice,
   image,
-  videoKey,
-  duration,
-  videoTicket,
+  videoId,
   tagsKey,
   categoryKey,
-}: Omit<CourseType, "fileName" | "id" | "reviewStatus"> & {
-  videoTicket: string;
+}: Omit<CourseType, "fileName" | "id" | "reviewStatus" | "duration"> & {
+  videoId: string;
 }) => {
-  const ticket = verifyVideoUploadTicket(
-    videoTicket,
-    userId,
-    videoKey,
-    duration,
-  );
+  //抓取影片
+  const videoUpload = await getReadyMediaUploadForCourse(videoId, userId);
+  //驗證影片資料
+  if (!videoUpload) {
+    throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoId");
+  }
+  if (!videoUpload.duration) {
+    throw new AppError("影片驗證資料不完整，請重新上傳", 400, "videoId");
+  }
   let fileName: string | undefined;
   let imageUploadAttempted = false;
   try {
@@ -54,7 +51,9 @@ export const createCourseLogic = async ({
     const { processedImage, fileName: imagePath } = await useImageRuler(image);
     fileName = imagePath;
     imageUploadAttempted = true;
+    //上傳圖片
     await uploadCourseImage(fileName, processedImage, "course");
+    //建立課程
     await createCourseDb({
       userId,
       title,
@@ -63,19 +62,17 @@ export const createCourseLogic = async ({
       price,
       originalPrice,
       fileName,
-      videoKey,
-      duration,
-      videoUploadTicketJti: ticket.jti,
+      videoId,
       tagsKey: tagKeys.map(String),
       categoryKey,
     });
   } catch (error) {
+    //刪除supabase 影片與圖片
     await cleanupCourseAfterApiError({
-      verifiedVideoTicket: ticket,
       userId,
       imageUploadAttempted,
       imagePath: fileName,
-      videoKey,
+      videoId,
     });
     throw error;
   }
@@ -113,49 +110,17 @@ export const getMyCourseDetailByIdLogic = async (
   };
 };
 
-//影片videokey 憑證驗證
-const videoKeyValidator = (
-  videoKey: string | undefined,
-  duration: string | undefined,
-  videoTicket: string | undefined,
-  userId: string,
-) => {
-  let verifiedVideoTicket:
-    | ReturnType<typeof verifyVideoUploadTicket>
-    | undefined;
-  const hasVideoKey = videoKey !== undefined;
-  const hasDuration = duration !== undefined;
-  const hasVideoTicket = videoTicket !== undefined;
-
-  if (hasVideoKey && hasDuration && hasVideoTicket) {
-    verifiedVideoTicket = verifyVideoUploadTicket(
-      videoTicket,
-      userId,
-      videoKey,
-      duration,
-    );
-  } else if (hasVideoKey || hasDuration || hasVideoTicket) {
-    throw new AppError(
-      "videoKey、duration 與 videoTicket 必須一起提供",
-      400,
-      "videoTicket",
-    );
-  }
-  return verifiedVideoTicket;
-};
-
 //課程驗證
 const courseValidator = (
   course: any,
   image?: Express.Multer.File,
-  videoKey?: string,
+  videoId?: string,
 ) => {
   if (course.reviewStatus !== "REJECTED")
     throw new AppError("課程狀態不允許重新審核", 400);
   if (!course.imageUrl && !image)
     throw new AppError("請上傳圖片", 400, "image");
-  if (!course.video && !videoKey)
-    throw new AppError("請上傳影片", 400, "video");
+  if (!course.video && !videoId) throw new AppError("請上傳影片", 400, "video");
 };
 
 export const reReviewMyCourseLogic = async ({
@@ -169,9 +134,7 @@ export const reReviewMyCourseLogic = async ({
   categoryKey,
   tagsKey,
   image,
-  videoKey,
-  duration,
-  videoTicket,
+  videoId,
 }: {
   id: string;
   userId: string;
@@ -183,30 +146,31 @@ export const reReviewMyCourseLogic = async ({
   categoryKey: string;
   tagsKey: string[];
   image?: Express.Multer.File;
-  videoKey?: string;
-  duration?: string;
-  videoTicket?: string;
+  videoId?: string;
 }) => {
   const course = await getMyCourseDetailByIdDb(id, userId);
   if (!course) throw new AppError("課程不存在", 404);
 
-  //影片憑證驗證
-  const verifiedVideoTicket = videoKeyValidator(
-    videoKey,
-    duration,
-    videoTicket,
-    userId,
-  );
+  //確認新影片已由後端驗證，並從上傳紀錄取得影片路徑與時長。
+  const videoUpload = videoId
+    ? await getReadyMediaUploadForCourse(videoId, userId)
+    : undefined;
+  if (videoId && !videoUpload) {
+    throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoId");
+  }
+  if (videoUpload && !videoUpload.duration) {
+    throw new AppError("影片驗證資料不完整，請重新上傳", 400, "videoId");
+  }
 
   //video 與 image 上傳處理
   let newImagePath = course.imageUrl;
-  const newVideoKey = verifiedVideoTicket?.videoKey ?? course.video;
-  const newDuration = verifiedVideoTicket?.duration ?? course.duration;
+  const newVideoKey = videoUpload?.path ?? course.video;
+  const newDuration = videoUpload?.duration ?? course.duration;
   let imageUploadAttempted = false;
 
   try {
     //course的image 與 videoKey 驗證
-    courseValidator(course, image, videoKey);
+    courseValidator(course, image, videoId);
 
     //一般欄位驗證
     const { tagKeys, sanitizedContent } = await validateCourseFields({
@@ -235,18 +199,17 @@ export const reReviewMyCourseLogic = async ({
       imageUrl: newImagePath,
       video: newVideoKey,
       duration: newDuration,
-      videoUploadTicketJti: verifiedVideoTicket?.jti,
+      videoId,
       tagsKey: tagKeys.map(String),
       categoryKey,
     });
     if (!updated) throw new AppError("課程不存在", 404, "id");
   } catch (error) {
     await cleanupCourseAfterApiError({
-      verifiedVideoTicket,
       userId,
       imageUploadAttempted,
       imagePath: newImagePath,
-      videoKey: newVideoKey,
+      videoId,
     });
     throw error;
   }
@@ -256,7 +219,7 @@ export const reReviewMyCourseLogic = async ({
     cleanupTasks.push(deleteCourseFile("course", course.imageUrl));
   }
 
-  if (videoKey && course.video !== newVideoKey) {
+  if (videoId && course.video !== newVideoKey) {
     cleanupTasks.push(deleteCourseFile("videos", course.video));
   }
   await Promise.allSettled(cleanupTasks);

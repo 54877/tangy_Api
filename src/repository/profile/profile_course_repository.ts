@@ -1,6 +1,7 @@
 import prisma from "../../db/prisma";
 import { CourseType } from "../../types/profileType";
-import { deleteVideoUploadTicket } from "../common/video_upload_ticket_repository";
+import { MediaUploadStatus } from "@prisma/client";
+import { AppError } from "../../utils/errors";
 
 export const updateMyCourseForReviewDb = async ({
   id,
@@ -13,7 +14,7 @@ export const updateMyCourseForReviewDb = async ({
   imageUrl,
   video,
   duration,
-  videoUploadTicketJti,
+  videoId,
   tagsKey,
   categoryKey,
 }: {
@@ -27,7 +28,7 @@ export const updateMyCourseForReviewDb = async ({
   imageUrl: string;
   video: string;
   duration: string;
-  videoUploadTicketJti?: string;
+  videoId?: string;
   tagsKey: string[];
   categoryKey: string;
 }) =>
@@ -38,11 +39,23 @@ export const updateMyCourseForReviewDb = async ({
     });
     if (!course) return null;
 
-    if (videoUploadTicketJti) {
-      await deleteVideoUploadTicket(
-        { jti: videoUploadTicketJti, userId, videoKey: video },
-        { tx, required: true },
-      );
+    if (videoId) {
+      const claimed = await tx.mediaUploadTable.updateMany({
+        where: {
+          uploadId: videoId,
+          userId,
+          status: MediaUploadStatus.READY,
+          courseId: null,
+        },
+        data: { courseId: id },
+      });
+      if (claimed.count !== 1) {
+        throw new AppError(
+          "影片不存在、尚未驗證完成或已被使用",
+          400,
+          "videoId",
+        );
+      }
     }
 
     return tx.courseTable.update({
@@ -131,21 +144,29 @@ export const createCourseDb = async ({
   price,
   originalPrice,
   fileName,
-  videoKey,
-  duration,
-  videoUploadTicketJti,
+  videoId,
   tagsKey,
   categoryKey,
-}: Omit<CourseType, "image" | "id" | "reviewStatus" | "tagsLabel"> & {
-  videoUploadTicketJti: string;
+}: Omit<
+  CourseType,
+  "image" | "id" | "reviewStatus" | "tagsLabel" | "duration"
+> & {
+  videoId: string;
 }) => {
   await prisma.$transaction(async (tx) => {
-    await deleteVideoUploadTicket(
-      { jti: videoUploadTicketJti, userId, videoKey },
-      { tx, required: true },
-    );
+    const videoUpload = await tx.mediaUploadTable.findFirst({
+      where: {
+        uploadId: videoId,
+        userId,
+        status: MediaUploadStatus.READY,
+        courseId: null,
+      },
+    });
+    if (!videoUpload?.duration) {
+      throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoId");
+    }
 
-    await tx.courseTable.create({
+    const course = await tx.courseTable.create({
       data: {
         title,
         teacher,
@@ -153,9 +174,9 @@ export const createCourseDb = async ({
         price,
         originalPrice,
         imageUrl: fileName,
-        video: videoKey,
+        video: videoUpload.path,
         tagsKey,
-        duration,
+        duration: videoUpload.duration,
         category: {
           connect: { categoryKey },
         },
@@ -169,5 +190,45 @@ export const createCourseDb = async ({
         },
       },
     });
+
+    const claimed = await tx.mediaUploadTable.updateMany({
+      where: {
+        uploadId: videoId,
+        userId,
+        status: MediaUploadStatus.READY,
+        courseId: null,
+      },
+      data: { courseId: course.id },
+    });
+    if (claimed.count !== 1) {
+      throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoId");
+    }
   });
 };
+
+export const getReadyMediaUploadForCourse = async (
+  uploadId: string,
+  userId: string,
+) =>
+  prisma.mediaUploadTable.findFirst({
+    where: {
+      uploadId,
+      userId,
+      status: MediaUploadStatus.READY,
+      courseId: null,
+    },
+  });
+
+export const claimMediaUploadForCleanup = async (
+  uploadId: string,
+  userId: string,
+) =>
+  prisma.mediaUploadTable.updateMany({
+    where: {
+      uploadId,
+      userId,
+      status: MediaUploadStatus.READY,
+      courseId: null,
+    },
+    data: { status: MediaUploadStatus.FAILED },
+  });

@@ -1,12 +1,10 @@
 import { z } from "../../config/zod";
 import {
   contentScheme,
-  durationScheme,
   priceScheme,
   tagScheme,
   teacherScheme,
   titleScheme,
-  videoKeyScheme,
 } from "../rules/course.rule";
 import { CategoryKeyScheme } from "../rules/backstage.rule";
 
@@ -16,9 +14,7 @@ export const courseSchema = z.object({
   content: contentScheme,
   price: priceScheme,
   originalPrice: priceScheme,
-  videoKey: videoKeyScheme,
-  duration: durationScheme,
-  videoTicket: z.string().min(1).max(2048),
+  videoId: z.string().uuid(),
   tagsKey: tagScheme,
   categoryKey: CategoryKeyScheme,
 });
@@ -29,24 +25,9 @@ export const searchCourseSchema = z.object({
 });
 
 export const reReviewCourseBaseSchema = courseSchema
-  .omit({ videoKey: true, duration: true, videoTicket: true })
+  .omit({ videoId: true })
   .extend({
     id: z.string().uuid(),
-    videoKey: videoKeyScheme.optional(),
-    duration: durationScheme.optional(),
-    videoTicket: z.string().min(1).max(2048).optional(),
+    videoId: z.string().uuid().optional(),
   });
-
-export const reReviewCourseSchema = reReviewCourseBaseSchema.refine(
-  ({ videoKey, duration, videoTicket }) => {
-    const providedCount = [videoKey, duration, videoTicket].filter(
-      (value) => value !== undefined,
-    ).length;
-
-    return providedCount === 0 || providedCount === 3;
-  },
-  {
-    message: "videoKey、duration 與 videoTicket 必須一起提供",
-    path: ["videoKey"],
-  },
-);
+export const reReviewCourseSchema = reReviewCourseBaseSchema;
