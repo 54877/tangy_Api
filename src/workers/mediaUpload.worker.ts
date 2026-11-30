@@ -50,7 +50,11 @@ export const mediaUploadWorker = new Worker<MediaVerificationJob>(
         await writeFile(tempPath, Buffer.from(await data.arrayBuffer()));
         const duration = await validateVideoFile(tempPath, upload.contentType);
 
-        await updateMediaUploadVerification(uploadId, MediaUploadStatus.READY);
+        await updateMediaUploadVerification(
+          uploadId,
+          MediaUploadStatus.READY,
+          String(duration),
+        );
         return { uploadId, status: MediaUploadStatus.READY, duration };
       } finally {
         await rm(tempPath, { force: true });

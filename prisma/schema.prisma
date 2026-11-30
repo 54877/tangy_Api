@@ -28,6 +28,7 @@ model User {
 
   deviceTable  deviceTable[]
   courseTables courseTable[]
+  mediaUploads mediaUploadTable[]
   favorites    favoriteCourseTable[]
 
   @@map("user_table")
@@ -156,15 +157,20 @@ model mediaUploadTable {
   expectedSize BigInt            @map("expected_size")
   contentType  String            @map("content_type")
   method       String
+  duration     String?
   status       MediaUploadStatus @default(PENDING_UPLOAD)
   createdAt    DateTime          @default(now()) @map("created_at")
   updatedAt    DateTime          @updatedAt @map("updated_at")
   expiresAt    DateTime          @map("expires_at")
 
+  userId String? @map("user_id") @db.Uuid
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   courseId String?      @map("course_id") @db.Uuid
   course   courseTable? @relation(fields: [courseId], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([status, createdAt])
+  @@index([userId, status])
   @@index([courseId])
   @@map("media_upload")
 }

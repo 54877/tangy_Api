@@ -2,6 +2,7 @@ import prisma from "../db/prisma";
 import { MediaUploadStatus } from "@prisma/client";
 
 export type CreateMediaUploadInput = {
+  userId: string;
   uploadId: string;
   bucket: string;
   path: string;
@@ -36,6 +37,7 @@ export const updateMediaUploadState = async (
 export const updateMediaUploadVerification = async (
   uploadId: string,
   status: MediaUploadStatus,
+  duration?: string,
 ) =>
   prisma.mediaUploadTable.updateMany({
     where: {
@@ -47,5 +49,5 @@ export const updateMediaUploadVerification = async (
         ],
       },
     },
-    data: { status },
+    data: { status, ...(duration !== undefined ? { duration } : {}) },
   });

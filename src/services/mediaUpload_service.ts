@@ -10,6 +10,7 @@ import {
 import { AppError } from "../utils/errors";
 
 type GetUploadTokenInput = {
+  userId: string;
   size: number;
   contentType: "video/mp4" | "video/webm";
 };
@@ -20,6 +21,7 @@ const VIDEO_BUCKET = "videos";
 const STANDARD_UPLOAD_TTL_MS = 2 * 60 * 60 * 1000;
 const TUS_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
+//影片傳送supabase token建立
 export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
   const uploadId = randomUUID();
   const extension = input.contentType === "video/mp4" ? "mp4" : "webm";
@@ -46,59 +48,8 @@ export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
     .createSignedUploadUrl(path);
 
   if (error) {
-    //---------------------------------------
-    if (method === "tus") {
-      console.error("[tus-upload:sign-failed]", {
-        uploadId,
-        errorName: error.name,
-        errorMessage: error.message,
-        status: error.status,
-      });
-    }
-    //---------------------------------------
     throw new AppError("建立影片上傳授權失敗", 500);
   }
-
-  //---------------------------------------
-  if (method === "tus") {
-    const tokenParts = data.token.split(".");
-    let tokenHeader: Record<string, unknown> | null = null;
-    let tokenPayload: Record<string, unknown> | null = null;
-    try {
-      tokenHeader = JSON.parse(
-        Buffer.from(tokenParts[0] ?? "", "base64url").toString("utf8"),
-      );
-      tokenPayload = JSON.parse(
-        Buffer.from(tokenParts[1] ?? "", "base64url").toString("utf8"),
-      );
-    } catch {
-      // Log only token structure below; never print the token itself.
-    }
-    const configuredProjectRef = new URL(
-      process.env.SUPABASE_URL!,
-    ).hostname.split(".")[0];
-    const tokenObjectPath =
-      typeof tokenPayload?.url === "string"
-        ? tokenPayload.url.replace(`${VIDEO_BUCKET}/`, "")
-        : null;
-    console.info("[tus-upload:token-issued]", {
-      uploadId,
-      endpointProjectRef: endpoint?.split("https://")[1]?.split(".")[0],
-      configuredProjectRef,
-      tokenPartCount: tokenParts.length,
-      tokenPartsNonEmpty: tokenParts.map((part) => part.length > 0),
-      tokenAlgorithm: tokenHeader?.alg ?? null,
-      tokenKeyIdPresent: typeof tokenHeader?.kid === "string",
-      tokenScope: tokenPayload?.scope ?? null,
-      tokenBucketMatches:
-        typeof tokenPayload?.url === "string" &&
-        tokenPayload.url.startsWith(`${VIDEO_BUCKET}/`),
-      tokenPathMatches: tokenObjectPath === path,
-      tokenIssuedAt: tokenPayload?.iat ?? null,
-      tokenExpiresAt: tokenPayload?.exp ?? null,
-    });
-  }
-  //---------------------------------------
 
   const expiresAt = new Date(
     Date.now() +
@@ -106,6 +57,7 @@ export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
   );
 
   await createMediaUploadDb({
+    userId: input.userId,
     uploadId,
     bucket: VIDEO_BUCKET,
     path,
@@ -147,9 +99,9 @@ const addQueue = async (uploadId: string) => {
 };
 
 //驗證db檔案
-const mediaValidation = async (uploadId: string) => {
+const mediaValidation = async (uploadId: string, userId: string) => {
   const data = await mediaUploadVideo(uploadId);
-  if (!data) {
+  if (data?.userId !== userId) {
     throw new AppError("找不到這筆上傳紀錄", 404);
   }
 
@@ -197,9 +149,9 @@ const mediaValidation = async (uploadId: string) => {
   }
 };
 
-export const checkCompleteLogic = async (uploadId: string) => {
+export const checkCompleteLogic = async (uploadId: string, userId: string) => {
   //驗證db檔案
-  const state = await mediaValidation(uploadId);
+  const state = await mediaValidation(uploadId, userId);
 
   if (state) {
     return state;
@@ -213,15 +165,20 @@ export const checkCompleteLogic = async (uploadId: string) => {
   // 處理併發確認完成的情況
   if (updated.count !== 1) {
     const latest = await mediaUploadVideo(uploadId);
+    const currentUserUpload = latest?.userId === userId;
     if (
-      latest?.status === MediaUploadStatus.PENDING_VERIFICATION ||
-      latest?.status === MediaUploadStatus.VERIFYING ||
-      latest?.status === MediaUploadStatus.READY
+      currentUserUpload &&
+      (latest.status === MediaUploadStatus.PENDING_VERIFICATION ||
+        latest.status === MediaUploadStatus.VERIFYING ||
+        latest.status === MediaUploadStatus.READY)
     ) {
       if (latest.status !== MediaUploadStatus.READY) {
         await addQueue(uploadId);
       }
-      return { uploadId, status: latest.status };
+      return {
+        uploadId,
+        status: latest.status,
+      };
     }
     throw new AppError("上傳狀態已變更，請重新查詢", 409);
   }
