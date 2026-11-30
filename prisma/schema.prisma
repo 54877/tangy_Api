@@ -129,7 +129,6 @@ model courseTable {
   price         String
   originalPrice String   @map("original_price")
   imageUrl      String   @map("image_url")
-  video         String
   tagsKey       String[] @default([]) @map("tags_key")
 
   userId String @map("user_id")

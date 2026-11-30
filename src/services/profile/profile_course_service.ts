@@ -7,7 +7,7 @@ import {
   getReadyMediaUploadForCourse,
 } from "../../repository/profile/profile_course_repository";
 import { AppError } from "../../utils/errors";
-import { getStorageUrl } from "../../utils/supabase/getStorageUrl";
+import { getCourseMediaUrls } from "../../utils/courseMedia";
 import { useImageRuler } from "../../utils/image/imageValidation";
 import { uploadCourseImage } from "../../utils/image/uploadCourseImage";
 import { deleteCourseFile } from "../../utils/supabase/removeSupabaseStorage";
@@ -92,18 +92,13 @@ export const getMyCourseDetailByIdLogic = async (
     throw new AppError("課程不存在", 404, "id");
   }
 
-  const [courseWithImageUrl, courseWithVideoUrl] = await Promise.all([
-    getStorageUrl(course, "course", "image"),
-    getStorageUrl(course, "videos", "video"),
-  ]);
+  const courseMedia = await getCourseMediaUrls(course);
 
-  const { video: _videoKey, courseTags, category, ...courseDetails } = course;
+  const { mediaUploads, courseTags, category, ...courseDetails } = course;
 
   return {
     ...courseDetails,
-    videoKey: _videoKey,
-    imageUrl: courseWithImageUrl.imageUrl,
-    videoUrl: courseWithVideoUrl.videoUrl,
+    ...courseMedia,
     category: category?.CategoryName ?? null,
     tags: courseTags.map(({ tag }) => tag.label),
     tagsKey: course.tagsKey,
@@ -120,7 +115,9 @@ const courseValidator = (
     throw new AppError("課程狀態不允許重新審核", 400);
   if (!course.imageUrl && !image)
     throw new AppError("請上傳圖片", 400, "image");
-  if (!course.video && !videoId) throw new AppError("請上傳影片", 400, "video");
+  if (!course.mediaUploads.length && !videoId) {
+    throw new AppError("請上傳影片", 400, "video");
+  }
 };
 
 export const reReviewMyCourseLogic = async ({
@@ -164,7 +161,6 @@ export const reReviewMyCourseLogic = async ({
 
   //video 與 image 上傳處理
   let newImagePath = course.imageUrl;
-  const newVideoKey = videoUpload?.path ?? course.video;
   const newDuration = videoUpload?.duration ?? course.duration;
   let imageUploadAttempted = false;
 
@@ -197,7 +193,6 @@ export const reReviewMyCourseLogic = async ({
       price,
       originalPrice,
       imageUrl: newImagePath,
-      video: newVideoKey,
       duration: newDuration,
       videoId,
       tagsKey: tagKeys.map(String),
@@ -219,8 +214,11 @@ export const reReviewMyCourseLogic = async ({
     cleanupTasks.push(deleteCourseFile("course", course.imageUrl));
   }
 
-  if (videoId && course.video !== newVideoKey) {
-    cleanupTasks.push(deleteCourseFile("videos", course.video));
+  if (videoId) {
+    const oldUpload = course.mediaUploads[0];
+    if (oldUpload && oldUpload.uploadId !== videoId) {
+      cleanupTasks.push(deleteCourseFile("videos", oldUpload.path));
+    }
   }
   await Promise.allSettled(cleanupTasks);
 };

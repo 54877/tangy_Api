@@ -8,7 +8,7 @@ import {
 } from "../../repository/backstage/backStage_course_repository";
 import { AppError } from "../../utils/errors";
 import { deleteCourseFile } from "../../utils/supabase/removeSupabaseStorage";
-import { getStorageUrl } from "../../utils/supabase/getStorageUrl";
+import { getCourseMediaUrls } from "../../utils/courseMedia";
 import { CourseType } from "../../types/profileType";
 
 export const getCoursesForAdminLogic = async () => {
@@ -52,13 +52,10 @@ export const getAdminCourseByIdLogic = async (id: string) => {
     throw new AppError("課程不存在", 404, "id");
   }
 
-  const [courseWithImageUrl, courseWithVideoUrl] = await Promise.all([
-    getStorageUrl(course, "course", "image"),
-    getStorageUrl(course, "videos", "video"),
-  ]);
+  const courseMedia = await getCourseMediaUrls(course);
 
   const {
-    video: _videoKey,
+    mediaUploads,
     courseTags,
     category,
     user,
@@ -67,8 +64,7 @@ export const getAdminCourseByIdLogic = async (id: string) => {
 
   return {
     ...courseDetails,
-    imageUrl: courseWithImageUrl.imageUrl,
-    videoUrl: courseWithVideoUrl.videoUrl,
+    ...courseMedia,
     category: category.CategoryName,
     tags: courseTags.map(({ tag }) => tag.label),
     userName: user.userName,
@@ -87,7 +83,9 @@ export const deleteCourseLogic = async (id: string) => {
   }
 
   await Promise.all([
-    deleteCourseFile("videos", course.video),
+    ...course.mediaUploads.map((upload) =>
+      deleteCourseFile(upload.bucket, upload.path),
+    ),
     deleteCourseFile("course", course.imageUrl),
   ]);
 };
@@ -101,7 +99,7 @@ export const reviewCourseLogic = async (
   if (!course) {
     throw new AppError("課程不存在", 404, "id");
   }
-  const videoKey = course.video;
+  const videoUploads = course.mediaUploads;
   const imageKey = course.imageUrl;
   if (course.courseTags.length === 0 && reviewStatus === "APPROVED") {
     throw new AppError("課程至少需要一個標籤才能審核", 400);
@@ -119,7 +117,9 @@ export const reviewCourseLogic = async (
   if (!isApproved) {
     await Promise.allSettled([
       deleteCourseFile("course", imageKey),
-      deleteCourseFile("videos", videoKey),
+      ...videoUploads.map((upload) =>
+        deleteCourseFile("videos", upload.path),
+      ),
     ]);
   }
 };

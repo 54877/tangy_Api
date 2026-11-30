@@ -12,7 +12,6 @@ export const updateMyCourseForReviewDb = async ({
   price,
   originalPrice,
   imageUrl,
-  video,
   duration,
   videoId,
   tagsKey,
@@ -26,7 +25,6 @@ export const updateMyCourseForReviewDb = async ({
   price: string;
   originalPrice: string;
   imageUrl: string;
-  video: string;
   duration: string;
   videoId?: string;
   tagsKey: string[];
@@ -40,6 +38,10 @@ export const updateMyCourseForReviewDb = async ({
     if (!course) return null;
 
     if (videoId) {
+      await tx.mediaUploadTable.updateMany({
+        where: { courseId: id, status: MediaUploadStatus.READY },
+        data: { courseId: null, status: MediaUploadStatus.FAILED },
+      });
       const claimed = await tx.mediaUploadTable.updateMany({
         where: {
           uploadId: videoId,
@@ -67,7 +69,6 @@ export const updateMyCourseForReviewDb = async ({
         price,
         originalPrice,
         imageUrl,
-        video,
         duration,
         reviewStatus: "PENDING",
         category: { connect: { categoryKey } },
@@ -116,6 +117,11 @@ export const getMyCourseDb = async (userId: string) => {
         select: { tag: { select: { label: true } } },
       },
       category: { select: { CategoryName: true } },
+      mediaUploads: {
+        where: { status: MediaUploadStatus.READY },
+        select: { uploadId: true, path: true, duration: true },
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 
@@ -133,6 +139,11 @@ export const getMyCourseDetailByIdDb = async (id: string, userId: string) =>
         select: { tag: { select: { label: true } } },
       },
       category: { select: { CategoryName: true } },
+      mediaUploads: {
+        where: { status: MediaUploadStatus.READY },
+        select: { uploadId: true, path: true, duration: true },
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 
@@ -174,7 +185,6 @@ export const createCourseDb = async ({
         price,
         originalPrice,
         imageUrl: fileName,
-        video: videoUpload.path,
         tagsKey,
         duration: videoUpload.duration,
         category: {

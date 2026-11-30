@@ -1,6 +1,7 @@
 import prisma from "../../db/prisma";
 import { CourseType } from "../../types/profileType";
 import { AppError } from "../../utils/errors";
+import { MediaUploadStatus } from "@prisma/client";
 
 export const getCourseForAdminDb = async () => {
   return prisma.courseTable.findMany({
@@ -25,7 +26,13 @@ export const getCourseForAdminDb = async () => {
 
 export const deleteCourseByIdDb = async (id: string) => {
   try {
-    return await prisma.courseTable.delete({ where: { id } });
+    return await prisma.$transaction(async (tx) => {
+      await tx.mediaUploadTable.updateMany({
+        where: { courseId: id, status: MediaUploadStatus.READY },
+        data: { courseId: null, status: MediaUploadStatus.FAILED },
+      });
+      return tx.courseTable.delete({ where: { id } });
+    });
   } catch (err: any) {
     if (err.code === "P2025") throw new AppError("課程不存在", 404);
     throw err;
@@ -33,7 +40,15 @@ export const deleteCourseByIdDb = async (id: string) => {
 };
 
 export const getCourseByIdDb = async (id: string) =>
-  prisma.courseTable.findUnique({ where: { id } });
+  prisma.courseTable.findUnique({
+    where: { id },
+    include: {
+      mediaUploads: {
+        where: { status: MediaUploadStatus.READY },
+        select: { uploadId: true, bucket: true, path: true, duration: true },
+      },
+    },
+  });
 
 export const getCourseDetailByIdDb = async (id: string) =>
   prisma.courseTable.findUnique({
@@ -42,6 +57,11 @@ export const getCourseDetailByIdDb = async (id: string) =>
       courseTags: { select: { tag: { select: { label: true } } } },
       category: { select: { CategoryName: true } },
       user: { select: { userName: true } },
+      mediaUploads: {
+        where: { status: MediaUploadStatus.READY },
+        select: { uploadId: true, path: true, duration: true },
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 
@@ -49,9 +69,12 @@ export const getCourseTagKeysByIdDb = async (id: string) =>
   prisma.courseTable.findUnique({
     where: { id },
     select: {
-      video: true,
       imageUrl: true,
       reviewCount: true,
+      mediaUploads: {
+        where: { status: MediaUploadStatus.READY },
+        select: { uploadId: true, path: true, duration: true },
+      },
       courseTags: { select: { tagKey: true } },
     },
   });
@@ -80,6 +103,10 @@ export const reviewCourseStatusDb = async (
           },
         });
         if (course.reviewCount > 3) {
+          await tx.mediaUploadTable.updateMany({
+            where: { courseId: id, status: MediaUploadStatus.READY },
+            data: { courseId: null, status: MediaUploadStatus.FAILED },
+          });
           await tx.courseTable.delete({
             where: { id },
           });
