@@ -27,14 +27,17 @@ const STANDARD_UPLOAD_TTL_MS = 2 * 60 * 60 * 1000;
 const TUS_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const getMediaUploadStatus = async (
-  uploadId: string,
+  uploadIds: string[],
   userId: string,
 ) => {
-  const upload = await getMediaUploadStatusDb(uploadId, userId);
-  if (!upload) {
+  const uploads = await getMediaUploadStatusDb(uploadIds, userId);
+  const uploadsById = new Map(
+    uploads.map((upload) => [upload.uploadId, upload]),
+  );
+  if (uploadIds.some((uploadId) => !uploadsById.has(uploadId))) {
     throw new AppError("找不到這筆上傳紀錄", 404);
   }
-  return upload;
+  return { uploads: uploadIds.map((uploadId) => uploadsById.get(uploadId)) };
 };
 
 //影片傳送supabase token建立

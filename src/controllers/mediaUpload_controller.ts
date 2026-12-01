@@ -25,7 +25,7 @@ export const checkComplete: JwtAsyncFunction = async (req, res) => {
 };
 
 export const getMediaUploadStatus: JwtAsyncFunction = async (req, res) => {
-  const { uploadId } = req.body;
-  const result = await getMediaUploadStatusLogic(uploadId, req.user.id);
+  const { uploadIds } = req.body;
+  const result = await getMediaUploadStatusLogic(uploadIds, req.user.id);
   success(res, 200, result);
 };

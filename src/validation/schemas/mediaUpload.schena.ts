@@ -22,3 +22,10 @@ export const getUploadTokenSchema = z.object({
 export const uploadIdSchema = z.object({
   uploadId: UuidIdScheme,
 });
+
+export const uploadIdsSchema = z.object({
+  uploadIds: z
+    .array(UuidIdScheme)
+    .min(1, "至少需要一個影片")
+    .max(10, "一次最多查詢10個影片"),
+});
