@@ -33,10 +33,11 @@ export const createCourseLogic = async ({
   const videoUpload = await getReadyMediaUploadForCourse(videoId, userId);
   //驗證影片資料
   if (!videoUpload) {
-    throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoId");
+    console.log(videoUpload);
+    throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "video");
   }
   if (!videoUpload.duration) {
-    throw new AppError("影片驗證資料不完整，請重新上傳", 400, "videoId");
+    throw new AppError("影片驗證資料不完整，請重新上傳", 400, "video");
   }
   let fileName: string | undefined;
   let imageUploadAttempted = false;
@@ -68,6 +69,7 @@ export const createCourseLogic = async ({
     });
   } catch (error) {
     //刪除supabase 影片與圖片
+    console.log("create Cath");
     await cleanupCourseAfterApiError({
       userId,
       imageUploadAttempted,

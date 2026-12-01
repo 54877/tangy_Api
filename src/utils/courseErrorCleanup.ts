@@ -15,6 +15,7 @@ export const cleanupCourseAfterApiError = async ({
   imagePath,
   videoId,
 }: CourseErrorCleanupValues): Promise<void> => {
+  console.log("開始刪除", videoId);
   if (imageUploadAttempted && imagePath) {
     await deleteCourseFile("course", imagePath).catch((error) => {
       console.error("建立課程失敗後刪除封面圖片失敗", {
@@ -25,7 +26,7 @@ export const cleanupCourseAfterApiError = async ({
   }
 
   if (!videoId) return;
-
+  console.log("標記影片為失敗", videoId);
   // 原子標記為失敗後才刪除檔案，避免刪除另一個併發成功建立課程正在使用的影片。
   const claimed = await claimMediaUploadForCleanup(videoId, userId).catch(
     (err) => {
@@ -33,6 +34,7 @@ export const cleanupCourseAfterApiError = async ({
       return { count: 0 };
     },
   );
+  console.log("claimed", claimed);
   if (claimed.count !== 1) return;
 
   const upload = await mediaUploadVideo(videoId).catch((err) => {
@@ -42,7 +44,9 @@ export const cleanupCourseAfterApiError = async ({
     });
     return null;
   });
+  console.log("upload", upload);
   if (upload) {
+    console.log("刪除影片");
     await deleteCourseFile(upload.bucket, upload.path).catch((err) => {
       console.error("建立課程失敗後刪除 Supabase 影片失敗", {
         videoId,
