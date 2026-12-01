@@ -24,6 +24,12 @@ export const mediaUploadVideo = async (uploadId: string) => {
   return prisma.mediaUploadTable.findUnique({ where: { uploadId } });
 };
 
+export const getMediaUploadStatus = async (uploadId: string, userId: string) =>
+  prisma.mediaUploadTable.findFirst({
+    where: { uploadId, userId },
+    select: { uploadId: true, status: true },
+  });
+
 export const updateMediaUploadState = async (
   uploadId: string,
   status: MediaUploadStatus,

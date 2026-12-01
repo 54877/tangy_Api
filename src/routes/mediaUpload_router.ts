@@ -2,9 +2,13 @@ import express from "express";
 import { authMiddleware } from "../middlewares/auth";
 import { openapiRoute } from "../utils/openapiRoute";
 import { asyncHandler } from "../utils/asyncHandler";
-import { checkComplete, getToken } from "../controllers/mediaUpload_controller";
 import {
-  completeMediaUploadSchema,
+  checkComplete,
+  getMediaUploadStatus,
+  getToken,
+} from "../controllers/mediaUpload_controller";
+import {
+  uploadIdSchema,
   getUploadTokenSchema,
 } from "../validation/schemas/mediaUpload.schena";
 
@@ -25,11 +29,22 @@ openapiRoute({
 
 openapiRoute({
   method: "post",
+  path: "/getMediaUploadStatus",
+  tags: ["file"],
+  needAuth: true,
+  summary: "查詢影片驗證狀態",
+  schema: uploadIdSchema,
+  handler: [asyncHandler(getMediaUploadStatus)],
+  router: mediaUploadRouter,
+});
+
+openapiRoute({
+  method: "post",
   path: "/completeMediaUpload",
   tags: ["file"],
   needAuth: true,
   summary: "完成上傳確認",
-  schema: completeMediaUploadSchema,
+  schema: uploadIdSchema,
   handler: [asyncHandler(checkComplete)],
   router: mediaUploadRouter,
 });

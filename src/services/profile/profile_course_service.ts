@@ -30,6 +30,7 @@ export const createCourseLogic = async ({
   videoId: string;
 }) => {
   //抓取影片
+
   const videoUpload = await getReadyMediaUploadForCourse(videoId, userId);
   //驗證影片資料
   if (!videoUpload) {

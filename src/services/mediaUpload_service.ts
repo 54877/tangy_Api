@@ -4,6 +4,7 @@ import { supabase } from "../config/supabase";
 import { mediaUploadQueue } from "../queues/mediaUpload.queue.js";
 import {
   createMediaUploadDb,
+  getMediaUploadStatus as getMediaUploadStatusDb,
   mediaUploadVideo,
   updateMediaUploadState,
 } from "../repository/mediaUpload_Repository";
@@ -20,6 +21,17 @@ const CHUNK_SIZE = 6 * 1024 * 1024;
 const VIDEO_BUCKET = "videos";
 const STANDARD_UPLOAD_TTL_MS = 2 * 60 * 60 * 1000;
 const TUS_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
+
+export const getMediaUploadStatus = async (
+  uploadId: string,
+  userId: string,
+) => {
+  const upload = await getMediaUploadStatusDb(uploadId, userId);
+  if (!upload) {
+    throw new AppError("找不到這筆上傳紀錄", 404);
+  }
+  return upload;
+};
 
 //影片傳送supabase token建立
 export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {

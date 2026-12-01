@@ -12,6 +12,6 @@ export const getUploadTokenSchema = z.object({
   contentType: contentTypeSchema,
 });
 
-export const completeMediaUploadSchema = z.object({
+export const uploadIdSchema = z.object({
   uploadId: UuidIdScheme,
 });
