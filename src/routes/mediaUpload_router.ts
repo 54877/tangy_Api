@@ -8,7 +8,6 @@ import {
   getToken,
 } from "../controllers/mediaUpload_controller";
 import {
-  uploadIdSchema,
   uploadIdsSchema,
   getUploadTokenSchema,
 } from "../validation/schemas/mediaUpload.schena";
@@ -44,8 +43,8 @@ openapiRoute({
   path: "/completeMediaUpload",
   tags: ["file"],
   needAuth: true,
-  summary: "完成上傳確認",
-  schema: uploadIdSchema,
+  summary: "批次完成影片上傳確認",
+  schema: uploadIdsSchema,
   handler: [asyncHandler(checkComplete)],
   router: mediaUploadRouter,
 });

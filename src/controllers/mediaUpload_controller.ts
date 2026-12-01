@@ -1,5 +1,5 @@
 import {
-  checkCompleteLogic,
+  checkCompleteBatchLogic,
   getMediaUploadStatus as getMediaUploadStatusLogic,
   getUploadTokenLogic,
 } from "../services/mediaUpload_service";
@@ -18,9 +18,9 @@ export const getToken: JwtAsyncFunction = async (req, res) => {
 };
 
 export const checkComplete: JwtAsyncFunction = async (req, res) => {
-  const { uploadId } = req.body;
+  const { uploadIds } = req.body;
 
-  const result = await checkCompleteLogic(uploadId, req.user.id);
+  const result = await checkCompleteBatchLogic(uploadIds, req.user.id);
   success(res, 200, result);
 };
 

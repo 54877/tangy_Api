@@ -24,7 +24,18 @@ export const mediaUploadVideo = async (uploadId: string) => {
   return prisma.mediaUploadTable.findUnique({ where: { uploadId } });
 };
 
-export const getMediaUploadStatus = async (uploadIds: string[], userId: string) =>
+export const mediaUploadVideosByIds = async (
+  uploadIds: string[],
+  userId: string,
+) =>
+  prisma.mediaUploadTable.findMany({
+    where: { uploadId: { in: uploadIds }, userId },
+  });
+
+export const getMediaUploadStatus = async (
+  uploadIds: string[],
+  userId: string,
+) =>
   prisma.mediaUploadTable.findMany({
     where: { uploadId: { in: uploadIds }, userId },
     select: { uploadId: true, status: true },
@@ -39,6 +50,15 @@ export const updateMediaUploadState = async (
     data: { status },
   });
 };
+
+export const markMediaUploadsFailed = async (
+  uploadIds: string[],
+  userId: string,
+) =>
+  prisma.mediaUploadTable.updateMany({
+    where: { uploadId: { in: uploadIds }, userId },
+    data: { status: MediaUploadStatus.FAILED },
+  });
 
 export const updateMediaUploadVerification = async (
   uploadId: string,

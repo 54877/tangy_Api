@@ -2,10 +2,13 @@ import { randomUUID } from "node:crypto";
 import { MediaUploadStatus } from "@prisma/client";
 import { supabase } from "../config/supabase";
 import { mediaUploadQueue } from "../queues/mediaUpload.queue.js";
+import { deleteCourseFile } from "../utils/supabase/removeSupabaseStorage";
 import {
   createMediaUploadDb,
   getMediaUploadStatus as getMediaUploadStatusDb,
   mediaUploadVideo,
+  mediaUploadVideosByIds,
+  markMediaUploadsFailed,
   updateMediaUploadState,
 } from "../repository/mediaUpload_Repository";
 import { AppError } from "../utils/errors";
@@ -180,6 +183,7 @@ const mediaValidation = async (uploadId: string, userId: string) => {
   }
 };
 
+//單筆驗證流程
 export const checkCompleteLogic = async (uploadId: string, userId: string) => {
   //驗證db檔案
   const state = await mediaValidation(uploadId, userId);
@@ -217,4 +221,74 @@ export const checkCompleteLogic = async (uploadId: string, userId: string) => {
   await addQueue(uploadId);
 
   return { uploadId, status: MediaUploadStatus.PENDING_VERIFICATION };
+};
+
+//video刪除與修改db流程
+const deleteVideo = async (
+  records: Awaited<ReturnType<typeof mediaUploadVideosByIds>>,
+  userId: string,
+) => {
+  const paths = records.map((record) => record.path);
+  const failedUploadIds = records.map((record) => record.uploadId);
+  if (records.length > 0) {
+    try {
+      await deleteCourseFile(VIDEO_BUCKET, paths);
+    } catch (err) {
+      console.error("批次影片驗證失敗後，刪除 Supabase 影片檔案失敗", {
+        uploadIds: failedUploadIds,
+        paths,
+        error: err,
+      });
+    }
+    try {
+      await markMediaUploadsFailed(failedUploadIds, userId);
+    } catch (err) {
+      console.error("批次影片驗證失敗後，更新影片狀態失敗", {
+        uploadIds: failedUploadIds,
+        error: err,
+      });
+    }
+  }
+};
+
+export const checkCompleteBatchLogic = async (
+  uploadIds: string[],
+  userId: string,
+) => {
+  const records = await mediaUploadVideosByIds(uploadIds, userId);
+  let failedIndex = 0;
+
+  try {
+    const uploads: Array<{
+      uploadId: string;
+      status: MediaUploadStatus;
+    }> = [];
+
+    const results = await Promise.allSettled(
+      uploadIds.map((uploadId) => checkCompleteLogic(uploadId, userId)),
+    );
+
+    for (const [index, result] of results.entries()) {
+      failedIndex = index;
+      if (result.status === "rejected") {
+        throw result.reason;
+      }
+      if (!result.value) {
+        throw new AppError("目前無法確認上傳狀態", 500);
+      }
+      uploads.push(result.value);
+    }
+
+    return { uploads };
+  } catch (error) {
+    await deleteVideo(records, userId);
+    const reason =
+      error instanceof AppError
+        ? error
+        : new AppError("目前無法確認上傳狀態", 500);
+    const index = Math.min(failedIndex, uploadIds.length - 1);
+    const message = `第 ${index + 1} 筆影片驗證失敗：${reason.message}`;
+
+    throw new AppError(message, reason.statusCode);
+  }
 };
