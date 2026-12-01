@@ -10,10 +10,14 @@ import {
 } from "../repository/mediaUpload_Repository";
 import { AppError } from "../utils/errors";
 
-type GetUploadTokenInput = {
-  userId: string;
+type UploadFileInput = {
   size: number;
   contentType: "video/mp4" | "video/webm";
+};
+
+type GetUploadTokenInput = {
+  userId: string;
+  files: UploadFileInput[];
 };
 
 const TUS_BYTES = 6 * 1024 * 1024;
@@ -34,7 +38,9 @@ export const getMediaUploadStatus = async (
 };
 
 //影片傳送supabase token建立
-export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
+const getSingleUploadToken = async (
+  input: UploadFileInput & { userId: string },
+) => {
   const uploadId = randomUUID();
   const extension = input.contentType === "video/mp4" ? "mp4" : "webm";
   const path = `video/${uploadId}.${extension}`;
@@ -99,6 +105,16 @@ export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
     path,
     token: data.token,
   };
+};
+
+// 依照 files 陣列順序回傳每支影片的上傳授權。
+export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
+  const uploads = await Promise.all(
+    input.files.map((file) =>
+      getSingleUploadToken({ ...file, userId: input.userId }),
+    ),
+  );
+  return { uploads };
 };
 
 //將API加入序列

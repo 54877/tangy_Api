@@ -6,10 +6,17 @@ import {
   sizeSchema,
 } from "../rules/mediaUpload.ruler";
 
-export const getUploadTokenSchema = z.object({
+const uploadFileSchema = z.object({
   fileName: fileNameSchema,
   size: sizeSchema,
   contentType: contentTypeSchema,
+});
+
+export const getUploadTokenSchema = z.object({
+  files: z
+    .array(uploadFileSchema)
+    .min(1, "至少需要一個影片")
+    .max(10, "一次最多上傳10個影片"),
 });
 
 export const uploadIdSchema = z.object({
