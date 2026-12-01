@@ -219,8 +219,10 @@ export const createCourseDb = async ({
 export const getReadyMediaUploadForCourse = async (
   uploadId: string,
   userId: string,
-) =>
-  prisma.mediaUploadTable.findFirst({
+) => {
+  console.log("uploadId", uploadId);
+  console.log("userId", userId);
+  return prisma.mediaUploadTable.findFirst({
     where: {
       uploadId,
       userId,
@@ -228,6 +230,7 @@ export const getReadyMediaUploadForCourse = async (
       courseId: null,
     },
   });
+};
 
 export const claimMediaUploadForCleanup = async (
   uploadId: string,

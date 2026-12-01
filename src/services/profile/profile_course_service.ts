@@ -33,7 +33,7 @@ export const createCourseLogic = async ({
   const videoUpload = await getReadyMediaUploadForCourse(videoId, userId);
   //驗證影片資料
   if (!videoUpload) {
-    console.log(videoUpload);
+    console.log("videoUpload", videoUpload);
     throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "video");
   }
   if (!videoUpload.duration) {
