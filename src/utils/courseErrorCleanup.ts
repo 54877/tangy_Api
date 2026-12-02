@@ -1,4 +1,4 @@
-import { mediaUploadVideo } from "../repository/mediaUpload_Repository";
+import { mediaUploadVideosByIds } from "../repository/mediaUpload_Repository";
 import { claimMediaUploadForCleanup } from "../repository/profile/profile_course_repository";
 import { deleteCourseFile } from "./supabase/removeSupabaseStorage";
 
@@ -7,6 +7,7 @@ type CourseErrorCleanupValues = {
   imageUploadAttempted: boolean;
   imagePath?: string;
   videoId?: string;
+  videoIds?: string[];
 };
 
 export const cleanupCourseAfterApiError = async ({
@@ -14,8 +15,9 @@ export const cleanupCourseAfterApiError = async ({
   imageUploadAttempted,
   imagePath,
   videoId,
+  videoIds,
 }: CourseErrorCleanupValues): Promise<void> => {
-  console.log("開始刪除", videoId);
+  const uploadIds = videoIds ?? (videoId ? [videoId] : []);
   if (imageUploadAttempted && imagePath) {
     await deleteCourseFile("course", imagePath).catch((error) => {
       console.error("建立課程失敗後刪除封面圖片失敗", {
@@ -25,37 +27,43 @@ export const cleanupCourseAfterApiError = async ({
     });
   }
 
-  if (!videoId) return;
-  console.log("標記影片為失敗", videoId);
-  // 原子標記為失敗後才刪除檔案，避免刪除另一個併發成功建立課程正在使用的影片。
-  const claimed = await claimMediaUploadForCleanup(videoId, userId).catch(
-    (err) => {
-      console.error("建立課程失敗後標記影片失效失敗", { videoId, error: err });
-      return { count: 0 };
-    },
-  );
-  console.log("claimed", claimed);
-  if (claimed.count !== 1) return;
+  if (uploadIds.length === 0) return;
 
-  const upload = await mediaUploadVideo(videoId).catch((err) => {
+  // 逐筆原子標記後，僅刪除尚未被其他課程領用的影片。
+  const claimResults = await Promise.all(
+    uploadIds.map(async (id) => {
+      try {
+        const claimed = await claimMediaUploadForCleanup(id, userId);
+        return claimed.count === 1 ? id : null;
+      } catch (error) {
+        console.error("建立課程失敗後標記影片失效失敗", {
+          uploadId: id,
+          error,
+        });
+        return null;
+      }
+    }),
+  );
+  const claimedUploadIds = claimResults.filter(
+    (id): id is string => id !== null,
+  );
+  if (claimedUploadIds.length === 0) return;
+
+  const uploads = await mediaUploadVideosByIds(claimedUploadIds, userId).catch((err) => {
     console.error("建立課程失敗後查詢影片上傳紀錄失敗", {
-      videoId,
+      uploadIds: claimedUploadIds,
       error: err,
     });
-    return null;
+    return [];
   });
-  console.log("upload", upload);
-  if (upload) {
-    console.log("刪除影片");
-    await deleteCourseFile(upload.bucket, upload.path).catch((err) => {
-      console.error("建立課程失敗後刪除 Supabase 影片失敗", {
-        videoId,
-        bucket: upload.bucket,
-        path: upload.path,
-        error: err,
-      });
+  if (uploads.length === 0) return;
+
+  const paths = uploads.map((upload) => upload.path);
+  await deleteCourseFile("videos", paths).catch((err) => {
+    console.error("建立課程失敗後刪除 Supabase 影片失敗", {
+      uploadIds: uploads.map((upload) => upload.uploadId),
+      paths,
+      error: err,
     });
-  } else {
-    console.error("已標記影片失效，但找不到上傳紀錄", { videoId });
-  }
+  });
 };

@@ -15,9 +15,10 @@ export const createCourse: JwtAsyncFunction = async (req, res) => {
     content,
     price,
     originalPrice,
-    videoId,
+    videoIds: rawVideoIds,
     categoryKey,
   } = req.body;
+  const videoIds: string[] = JSON.parse(rawVideoIds);
   const parsedTagsKey: unknown = JSON.parse(req.body.tagsKey);
   const tagsKey = (
     Array.isArray(parsedTagsKey) ? parsedTagsKey : [parsedTagsKey]
@@ -31,7 +32,7 @@ export const createCourse: JwtAsyncFunction = async (req, res) => {
     price,
     originalPrice,
     image: req.file,
-    videoId,
+    videoIds,
     tagsKey,
     categoryKey,
   });

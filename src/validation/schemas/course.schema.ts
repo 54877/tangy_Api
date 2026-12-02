@@ -7,6 +7,7 @@ import {
   titleScheme,
 } from "../rules/course.rule";
 import { CategoryKeyScheme } from "../rules/backstage.rule";
+import { uploadIdsArraySchema } from "./mediaUpload.schena";
 
 export const courseSchema = z.object({
   title: titleScheme,
@@ -14,7 +15,14 @@ export const courseSchema = z.object({
   content: contentScheme,
   price: priceScheme,
   originalPrice: priceScheme,
-  videoId: z.string().uuid(),
+  videoIds: z.string().refine((value) => {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return uploadIdsArraySchema.safeParse(parsed).success;
+    } catch {
+      return false;
+    }
+  }, "影片 ID 格式錯誤"),
   tagsKey: tagScheme,
   categoryKey: CategoryKeyScheme,
 });
@@ -28,7 +36,7 @@ export const searchCourseSchema = z.object({
 });
 
 export const reReviewCourseBaseSchema = courseSchema
-  .omit({ videoId: true })
+  .omit({ videoIds: true })
   .extend({
     id: z.string().uuid(),
     videoId: z.string().uuid().optional(),

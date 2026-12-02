@@ -5,6 +5,7 @@ import {
   updateMyCourseForReviewDb,
   createCourseDb,
   getReadyMediaUploadForCourse,
+  getReadyMediaUploadsForCourse,
 } from "../../repository/profile/profile_course_repository";
 import { AppError } from "../../utils/errors";
 import { getCourseMediaUrls } from "../../utils/courseMedia";
@@ -14,6 +15,36 @@ import { deleteCourseFile } from "../../utils/supabase/removeSupabaseStorage";
 import { validateCourseFields } from "../../utils/courseValidation";
 import { cleanupCourseAfterApiError } from "../../utils/courseErrorCleanup";
 import { CourseType } from "../../types/profileType";
+import { Prisma } from "@prisma/client";
+
+type VideoUpload = Pick<
+  Prisma.mediaUploadTableGetPayload<object>,
+  "uploadId" | "duration"
+>;
+
+export const videosValidate = (
+  videoIds: string[],
+  videoUploads: VideoUpload[],
+): Map<string, VideoUpload> => {
+  const uploadsById = new Map<string, VideoUpload>(
+    videoUploads.map((upload) => [upload.uploadId, upload]),
+  );
+
+  const invalidIndex = videoIds.findIndex((uploadId) => {
+    const upload = uploadsById.get(uploadId);
+    return !upload?.duration;
+  });
+
+  if (invalidIndex !== -1) {
+    throw new AppError(
+      `第 ${invalidIndex + 1} 部影片不存在、尚未驗證完成或已被使用`,
+      400,
+      `videoIds[${invalidIndex}]`,
+    );
+  }
+
+  return uploadsById;
+};
 
 export const createCourseLogic = async ({
   userId,
@@ -23,26 +54,22 @@ export const createCourseLogic = async ({
   price,
   originalPrice,
   image,
-  videoId,
+  videoIds,
   tagsKey,
   categoryKey,
 }: Omit<CourseType, "fileName" | "id" | "reviewStatus" | "duration"> & {
-  videoId: string;
+  videoIds: string[];
 }) => {
-  //抓取影片
-
-  const videoUpload = await getReadyMediaUploadForCourse(videoId, userId);
-  //驗證影片資料
-  if (!videoUpload) {
-    console.log("videoUpload", videoUpload);
-    throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "video");
-  }
-  if (!videoUpload.duration) {
-    throw new AppError("影片驗證資料不完整，請重新上傳", 400, "video");
-  }
   let fileName: string | undefined;
   let imageUploadAttempted = false;
   try {
+    //抓取影片
+    const videoUploads = await getReadyMediaUploadsForCourse(videoIds, userId);
+
+    //影片驗證
+    videosValidate(videoIds, videoUploads);
+
+    //驗證流程
     const { tagKeys, sanitizedContent } = await validateCourseFields({
       price,
       originalPrice,
@@ -50,6 +77,8 @@ export const createCourseLogic = async ({
       tagsKey,
       categoryKey,
     });
+
+    //照片驗證
     const { processedImage, fileName: imagePath } = await useImageRuler(image);
     fileName = imagePath;
     imageUploadAttempted = true;
@@ -64,7 +93,7 @@ export const createCourseLogic = async ({
       price,
       originalPrice,
       fileName,
-      videoId,
+      videoIds,
       tagsKey: tagKeys.map(String),
       categoryKey,
     });
@@ -75,7 +104,7 @@ export const createCourseLogic = async ({
       userId,
       imageUploadAttempted,
       imagePath: fileName,
-      videoId,
+      videoIds,
     });
     throw error;
   }

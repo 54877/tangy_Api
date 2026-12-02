@@ -2,6 +2,7 @@ import prisma from "../../db/prisma";
 import { CourseType } from "../../types/profileType";
 import { MediaUploadStatus } from "@prisma/client";
 import { AppError } from "../../utils/errors";
+import { videosValidate } from "../../services/profile/profile_course_service";
 
 export const updateMyCourseForReviewDb = async ({
   id,
@@ -155,27 +156,32 @@ export const createCourseDb = async ({
   price,
   originalPrice,
   fileName,
-  videoId,
+  videoIds,
   tagsKey,
   categoryKey,
 }: Omit<
   CourseType,
   "image" | "id" | "reviewStatus" | "tagsLabel" | "duration"
 > & {
-  videoId: string;
+  videoIds: string[];
 }) => {
   await prisma.$transaction(async (tx) => {
-    const videoUpload = await tx.mediaUploadTable.findFirst({
+    const videoUploads = await tx.mediaUploadTable.findMany({
       where: {
-        uploadId: videoId,
+        uploadId: { in: videoIds },
         userId,
         status: MediaUploadStatus.READY,
         courseId: null,
       },
     });
-    if (!videoUpload?.duration) {
-      throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoId");
-    }
+    //影片驗證
+    const uploadsById = videosValidate(videoIds, videoUploads);
+
+    //影片計算總時間
+    const totalDuration = videoIds.reduce(
+      (total, uploadId) => total + Number(uploadsById.get(uploadId)!.duration),
+      0,
+    );
 
     const course = await tx.courseTable.create({
       data: {
@@ -186,7 +192,7 @@ export const createCourseDb = async ({
         originalPrice,
         imageUrl: fileName,
         tagsKey,
-        duration: videoUpload.duration,
+        duration: String(totalDuration),
         category: {
           connect: { categoryKey },
         },
@@ -203,15 +209,15 @@ export const createCourseDb = async ({
 
     const claimed = await tx.mediaUploadTable.updateMany({
       where: {
-        uploadId: videoId,
+        uploadId: { in: videoIds },
         userId,
         status: MediaUploadStatus.READY,
         courseId: null,
       },
       data: { courseId: course.id },
     });
-    if (claimed.count !== 1) {
-      throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoId");
+    if (claimed.count !== videoIds.length) {
+      throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoIds");
     }
   });
 };
@@ -231,6 +237,19 @@ export const getReadyMediaUploadForCourse = async (
     },
   });
 };
+
+export const getReadyMediaUploadsForCourse = async (
+  uploadIds: string[],
+  userId: string,
+) =>
+  prisma.mediaUploadTable.findMany({
+    where: {
+      uploadId: { in: uploadIds },
+      userId,
+      status: MediaUploadStatus.READY,
+      courseId: null,
+    },
+  });
 
 export const claimMediaUploadForCleanup = async (
   uploadId: string,
