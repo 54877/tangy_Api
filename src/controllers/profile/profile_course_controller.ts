@@ -19,10 +19,9 @@ export const createCourse: JwtAsyncFunction = async (req, res) => {
     categoryKey,
   } = req.body;
   const videoIds: string[] = JSON.parse(rawVideoIds);
-  const parsedTagsKey: unknown = JSON.parse(req.body.tagsKey);
-  const tagsKey = (
-    Array.isArray(parsedTagsKey) ? parsedTagsKey : [parsedTagsKey]
-  ).map(String);
+  const tagsKey: string[] = req.body.tagsKey
+    ? JSON.parse(req.body.tagsKey)
+    : [];
 
   await createCourseLogic({
     userId: req.user.id,

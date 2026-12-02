@@ -7,7 +7,6 @@ import {
   titleScheme,
 } from "../rules/course.rule";
 import { CategoryKeyScheme } from "../rules/backstage.rule";
-import { uploadIdsArraySchema } from "./mediaUpload.schena";
 
 export const courseSchema = z.object({
   title: titleScheme,
@@ -18,7 +17,12 @@ export const courseSchema = z.object({
   videoIds: z.string().refine((value) => {
     try {
       const parsed: unknown = JSON.parse(value);
-      return uploadIdsArraySchema.safeParse(parsed).success;
+      return z
+        .array(z.string().uuid())
+        .min(1)
+        .max(10)
+        .refine((ids) => new Set(ids).size === ids.length)
+        .safeParse(parsed).success;
     } catch {
       return false;
     }
