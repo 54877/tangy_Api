@@ -8,7 +8,7 @@ export type CreateMediaUploadInput = {
   path: string;
   expectedSize: bigint;
   contentType: string;
-  method: "standard" | "tus";
+  method: "standard";
   expiresAt: Date;
 };
 
