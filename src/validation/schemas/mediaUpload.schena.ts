@@ -13,7 +13,7 @@ const uploadFileSchema = z.object({
 });
 
 export const getUploadTokenSchema = z.object({
-  files: z
+  videos: z
     .array(uploadFileSchema)
     .min(1, "至少需要一個影片")
     .max(10, "一次最多上傳10個影片"),
