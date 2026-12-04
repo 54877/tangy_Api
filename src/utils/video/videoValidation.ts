@@ -25,18 +25,18 @@ export const validateVideoFile = async (path: string, mimetype: string) => {
 
   //MIME Type
   if (!allowedMimeTypes.has(mimetype)) {
-    throw new AppError("只允許 MP4、webm影片", 400, "video");
+    throw new AppError("只允許 MP4、webm影片", 400, "videos");
   }
 
   //Magic bytes
   const fileType = await fileTypeFromFile(path);
 
   if (!fileType) {
-    throw new AppError("無法辨識影片格式", 400, "video");
+    throw new AppError("無法辨識影片格式", 400, "videos");
   }
 
   if (!["mp4", "webm"].includes(fileType.ext)) {
-    throw new AppError("影片格式錯誤", 400, "video");
+    throw new AppError("影片格式錯誤", 400, "videos");
   }
 
   //ffprobe
@@ -58,28 +58,28 @@ const validateVideoResolution = (videoStream: {
     Number(videoStream?.r_frame_rate?.split("/")[1]);
 
   if (!Number.isFinite(width) || !Number.isFinite(height)) {
-    throw new AppError("無法取得影片解析度", 400, "video");
+    throw new AppError("無法取得影片解析度", 400, "videos");
   }
 
   if (width <= 0 || height <= 0) {
-    throw new AppError("影片解析度無效", 400, "video");
+    throw new AppError("影片解析度無效", 400, "videos");
   }
 
   const MAX_WIDTH = 1920;
   const MAX_HEIGHT = 1080;
 
   if (width > MAX_WIDTH || height > MAX_HEIGHT) {
-    throw new AppError("影片解析度不可超過 1920x1080", 400, "video");
+    throw new AppError("影片解析度不可超過 1920x1080", 400, "videos");
   }
 
   if (!Number.isFinite(fps) || fps <= 0) {
-    throw new AppError("無法取得影片 FPS", 400, "video");
+    throw new AppError("無法取得影片 FPS", 400, "videos");
   }
 
   const MAX_FPS = 60;
 
   if (fps > MAX_FPS) {
-    throw new AppError("影片 FPS 不可超過 60", 400, "video");
+    throw new AppError("影片 FPS 不可超過 60", 400, "videos");
   }
 };
 
@@ -88,13 +88,13 @@ const durationValidate = (metadata: VideoMetadata) => {
   const duration = Number(metadata.format?.duration);
 
   if (!Number.isFinite(duration) || duration <= 0) {
-    throw new AppError("無法取得影片長度", 400, "video");
+    throw new AppError("無法取得影片長度", 400, "videos");
   }
 
   const MAX_VIDEO_DURATION_SECONDS = 2 * 60 * 60;
 
   if (duration > MAX_VIDEO_DURATION_SECONDS) {
-    throw new AppError("影片長度不可超過 2 小時", 400, "video");
+    throw new AppError("影片長度不可超過 2 小時", 400, "videos");
   }
 
   return duration;
@@ -118,7 +118,7 @@ const validateVideoFormat = (metadata: VideoMetadata) => {
 
   if (format?.includes("mp4")) {
     if (videoCodec !== "h264" || audioCodec !== "aac") {
-      throw new AppError("MP4 僅允許 H.264 影片與 AAC 音訊", 400, "video");
+      throw new AppError("MP4 僅允許 H.264 影片與 AAC 音訊", 400, "videos");
     }
   } else if (format?.includes("webm")) {
     const validAudioCodec = audioCodec === "opus" || audioCodec === "vorbis";
@@ -126,11 +126,11 @@ const validateVideoFormat = (metadata: VideoMetadata) => {
       throw new AppError(
         "WebM 僅允許 VP9 影片，以及 Opus 或 Vorbis 音訊",
         400,
-        "video",
+        "videos",
       );
     }
   } else {
-    throw new AppError("不支援的影片格式", 400, "video");
+    throw new AppError("不支援的影片格式", 400, "videos");
   }
 
   return videoStream;
@@ -155,7 +155,7 @@ const ffprobeValidation = async (path: string) => {
     const videoStream = validateVideoFormat(metadata);
 
     if (!videoStream) {
-      throw new AppError("無法取得影片串流", 400, "video");
+      throw new AppError("無法取得影片串流", 400, "videos");
     }
 
     // Duration 影片時間
@@ -170,6 +170,6 @@ const ffprobeValidation = async (path: string) => {
       throw error;
     }
 
-    throw new AppError("影片無法解析", 400, "video");
+    throw new AppError("影片無法解析", 400, "videos");
   }
 };
