@@ -5,6 +5,7 @@ import { mediaUploadQueue } from "../queues/mediaUpload.queue.js";
 import { deleteCourseFile } from "../utils/supabase/removeSupabaseStorage";
 import {
   createMediaUploadDb,
+  deletePendingMediaUploads,
   getMediaUploadStatus as getMediaUploadStatusDb,
   mediaUploadVideosByIds,
   updateMediaUploadsVerification,
@@ -47,44 +48,107 @@ const getSingleUploadToken = async (
   const path = `video/${uploadId}.${extension}`;
   const method = "standard";
 
-  const { data, error } = await supabase.storage
-    .from(VIDEO_BUCKET)
-    .createSignedUploadUrl(path);
+  try {
+    const { data, error } = await supabase.storage
+      .from(VIDEO_BUCKET)
+      .createSignedUploadUrl(path);
 
-  if (error) {
-    throw new AppError("建立影片上傳授權失敗", 500);
+    if (error) {
+      throw new AppError("建立影片上傳授權失敗", 500);
+    }
+
+    const expiresAt = new Date(Date.now() + STANDARD_UPLOAD_TTL_MS);
+    await createMediaUploadDb({
+      userId: input.userId,
+      uploadId,
+      bucket: VIDEO_BUCKET,
+      path,
+      expectedSize: BigInt(input.size),
+      contentType: input.contentType,
+      method,
+      expiresAt,
+    });
+
+    return {
+      uploadId,
+      method,
+      bucket: VIDEO_BUCKET,
+      path,
+      token: data.token,
+    };
+  } catch (error) {
+    // 若單筆 token／DB 建立失敗，盡量回收該筆可能建立的 DB 紀錄與 Storage 物件。
+    await deletePendingMediaUploads([uploadId], input.userId).catch(
+      (cleanupError) => {
+        console.error("上傳授權失敗後刪除 DB 紀錄", {
+          uploadId,
+          error: cleanupError,
+        });
+      },
+    );
+    await deleteCourseFile(VIDEO_BUCKET, path).catch((cleanupError) => {
+      console.error("上傳授權失敗後刪除 Storage 檔案失敗", {
+        uploadId,
+        path,
+        error: cleanupError,
+      });
+    });
+    throw error;
   }
-
-  const expiresAt = new Date(Date.now() + STANDARD_UPLOAD_TTL_MS);
-
-  await createMediaUploadDb({
-    userId: input.userId,
-    uploadId,
-    bucket: VIDEO_BUCKET,
-    path,
-    expectedSize: BigInt(input.size),
-    contentType: input.contentType,
-    method,
-    expiresAt,
-  });
-
-  return {
-    uploadId,
-    method,
-    bucket: VIDEO_BUCKET,
-    path,
-    token: data.token,
-  };
 };
 
 // 依照 videos 陣列順序回傳每支影片的上傳授權。
 export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
-  const uploads = await Promise.all(
+  const results = await Promise.allSettled(
     input.videos.map((video) =>
       getSingleUploadToken({ ...video, userId: input.userId }),
     ),
   );
-  return { uploads };
+
+  const failedIndex = results.findIndex(
+    (result) => result.status === "rejected",
+  );
+
+  //失敗處理：刪除成功的 DB 紀錄與 Storage 物件，並回傳錯誤訊息。
+  if (failedIndex !== -1) {
+    const successfulUploads = results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    );
+
+    const successfulIds = successfulUploads.map((upload) => upload.uploadId);
+
+    //刪除已經成功的DB
+    const cleanupResults = await Promise.allSettled([
+      deletePendingMediaUploads(successfulIds, input.userId),
+      ...successfulUploads.map((upload) =>
+        deleteCourseFile(VIDEO_BUCKET, upload.path),
+      ),
+    ]);
+
+    cleanupResults.forEach((result) => {
+      if (result.status === "rejected") {
+        console.error("批次建立上傳授權失敗後清理資源失敗", result.reason);
+      }
+    });
+
+    const failedResult = results[failedIndex];
+    const reason =
+      failedResult.status === "rejected" ? failedResult.reason : undefined;
+    const message =
+      reason instanceof Error ? reason.message : "建立影片上傳授權失敗";
+    throw new AppError(
+      `第 ${failedIndex + 1} 部影片：${message}`,
+      500,
+      "videos",
+    );
+  }
+
+  return {
+    uploads: results.map((result) => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    }),
+  };
 };
 
 // 批次失敗處理：更新資料庫狀態、刪除 Supabase Storage 檔案，並回傳錯誤訊息。

@@ -20,6 +20,19 @@ export const createMediaUploadDb = async (input: CreateMediaUploadInput) =>
     },
   });
 
+export const deletePendingMediaUploads = async (
+  uploadIds: string[],
+  userId: string,
+) =>
+  prisma.mediaUploadTable.deleteMany({
+    where: {
+      uploadId: { in: uploadIds },
+      userId,
+      status: MediaUploadStatus.PENDING_UPLOAD,
+      courseId: null,
+    },
+  });
+
 export const mediaUploadVideo = async (uploadId: string) => {
   return prisma.mediaUploadTable.findUnique({ where: { uploadId } });
 };
