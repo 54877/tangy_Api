@@ -60,7 +60,7 @@ export const mediaUploadWorker = new Worker<MediaVerificationJob>(
         await rm(tempPath, { force: true });
       }
     } catch (error) {
-      if (error instanceof AppError && error.field === "video") {
+      if (error instanceof AppError && error.field === "videos") {
         await updateMediaUploadVerification(uploadId, MediaUploadStatus.FAILED);
       }
       throw error;
