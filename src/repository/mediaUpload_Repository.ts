@@ -38,7 +38,7 @@ export const getMediaUploadStatus = async (
 ) =>
   prisma.mediaUploadTable.findMany({
     where: { uploadId: { in: uploadIds }, userId },
-    select: { uploadId: true, status: true },
+    select: { uploadId: true, status: true, errorMessage: true },
   });
 
 export const updateMediaUploadState = async (
@@ -64,6 +64,7 @@ export const updateMediaUploadVerification = async (
   uploadId: string,
   status: MediaUploadStatus,
   duration?: string,
+  errorMessage?: string | null,
 ) =>
   prisma.mediaUploadTable.updateMany({
     where: {
@@ -75,5 +76,9 @@ export const updateMediaUploadVerification = async (
         ],
       },
     },
-    data: { status, ...(duration !== undefined ? { duration } : {}) },
+    data: {
+      status,
+      ...(duration !== undefined ? { duration } : {}),
+      ...(errorMessage !== undefined ? { errorMessage } : {}),
+    },
   });

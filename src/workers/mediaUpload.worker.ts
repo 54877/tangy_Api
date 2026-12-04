@@ -54,6 +54,7 @@ export const mediaUploadWorker = new Worker<MediaVerificationJob>(
           uploadId,
           MediaUploadStatus.READY,
           String(duration),
+          null,
         );
         return { uploadId, status: MediaUploadStatus.READY, duration };
       } finally {
@@ -61,7 +62,12 @@ export const mediaUploadWorker = new Worker<MediaVerificationJob>(
       }
     } catch (error) {
       if (error instanceof AppError && error.field === "videos") {
-        await updateMediaUploadVerification(uploadId, MediaUploadStatus.FAILED);
+        await updateMediaUploadVerification(
+          uploadId,
+          MediaUploadStatus.FAILED,
+          undefined,
+          error.message,
+        );
       }
       throw error;
     }

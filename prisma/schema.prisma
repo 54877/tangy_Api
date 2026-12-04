@@ -157,6 +157,7 @@ model mediaUploadTable {
   contentType  String            @map("content_type")
   method       String
   duration     String?
+  errorMessage String?           @map("error_message")
   status       MediaUploadStatus @default(PENDING_UPLOAD)
   createdAt    DateTime          @default(now()) @map("created_at")
   updatedAt    DateTime          @updatedAt @map("updated_at")
