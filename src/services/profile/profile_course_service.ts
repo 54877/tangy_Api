@@ -39,7 +39,7 @@ export const videosValidate = (
     throw new AppError(
       `第 ${invalidIndex + 1} 部影片不存在、尚未驗證完成或已被使用`,
       400,
-      `videoIds[${invalidIndex}]`,
+      `videos`,
     );
   }
 

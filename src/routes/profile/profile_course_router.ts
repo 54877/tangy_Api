@@ -12,6 +12,7 @@ import { upload } from "../../middlewares/upload";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { imageUploadType } from "../../utils/errors";
 import { openapiRoute } from "../../utils/openapiRoute";
+import { validateCreateCourseRequest } from "../../middlewares/validateRequest";
 
 import { UuidIdSchema } from "../../validation/schemas/common.schema";
 import {
@@ -86,6 +87,7 @@ openapiRoute({
   formData: true,
   middlewares: [imageUploadType, upload.single("image")],
   schema: courseSchema,
+  validationMiddleware: validateCreateCourseRequest(courseSchema),
   openapiSchema: createImageSchema(courseSchema),
   handler: [asyncHandler(createCourse)],
   router: profileCourseRouter,

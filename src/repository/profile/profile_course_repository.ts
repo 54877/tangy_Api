@@ -217,7 +217,7 @@ export const createCourseDb = async ({
       data: { courseId: course.id },
     });
     if (claimed.count !== videoIds.length) {
-      throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoIds");
+      throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videos");
     }
   });
 };

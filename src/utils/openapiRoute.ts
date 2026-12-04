@@ -13,6 +13,7 @@ export const openapiRoute = ({
   needAuth = false,
   formData = false,
   middlewares = [],
+  validationMiddleware,
 }: any) => {
   registry.registerPath({
     method,
@@ -50,7 +51,7 @@ export const openapiRoute = ({
   router[method](
     path,
     ...middlewares,
-    ...(schema ? [validateRequest(schema)] : []),
+    ...(schema ? [validationMiddleware ?? validateRequest(schema)] : []),
     ...handler,
   );
 };
