@@ -7,11 +7,11 @@ import { JwtAsyncFunction } from "../types/asyncType";
 import { success } from "../utils/success";
 
 export const getToken: JwtAsyncFunction = async (req, res) => {
-  const { files } = req.body;
+  const { videos } = req.body;
 
   const result = await getUploadTokenLogic({
     userId: req.user.id,
-    files,
+    videos,
   });
 
   success(res, 200, result);

@@ -20,7 +20,7 @@ type UploadFileInput = {
 
 type GetUploadTokenInput = {
   userId: string;
-  files: UploadFileInput[];
+  videos: UploadFileInput[];
 };
 
 const VIDEO_BUCKET = "videos";
@@ -79,11 +79,11 @@ const getSingleUploadToken = async (
   };
 };
 
-// 依照 files 陣列順序回傳每支影片的上傳授權。
+// 依照 videos 陣列順序回傳每支影片的上傳授權。
 export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
   const uploads = await Promise.all(
-    input.files.map((file) =>
-      getSingleUploadToken({ ...file, userId: input.userId }),
+    input.videos.map((video) =>
+      getSingleUploadToken({ ...video, userId: input.userId }),
     ),
   );
   return { uploads };
