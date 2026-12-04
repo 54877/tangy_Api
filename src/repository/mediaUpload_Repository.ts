@@ -82,3 +82,28 @@ export const updateMediaUploadVerification = async (
       ...(errorMessage !== undefined ? { errorMessage } : {}),
     },
   });
+
+export const updateMediaUploadsVerification = async (
+  uploadIds: string[],
+  userId: string,
+  status: MediaUploadStatus,
+  errorMessage?: string | null,
+) =>
+  prisma.mediaUploadTable.updateMany({
+    where: {
+      uploadId: { in: uploadIds },
+      userId,
+      status: {
+        in: [
+          MediaUploadStatus.PENDING_UPLOAD,
+          MediaUploadStatus.PENDING_VERIFICATION,
+          MediaUploadStatus.VERIFYING,
+          MediaUploadStatus.READY,
+        ],
+      },
+    },
+    data: {
+      status,
+      ...(errorMessage !== undefined ? { errorMessage } : {}),
+    },
+  });
