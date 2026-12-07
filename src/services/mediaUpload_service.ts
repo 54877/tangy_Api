@@ -13,6 +13,7 @@ import {
 import { AppError } from "../utils/errors";
 
 type UploadFileInput = {
+  fileName: string;
   size: number;
   contentType: "video/mp4" | "video/webm";
 };
@@ -68,6 +69,7 @@ const getSingleUploadToken = async (
       method,
       expiresAt,
       sortOrder: input.sortOrder,
+      fileName: input.fileName,
     });
 
     return {

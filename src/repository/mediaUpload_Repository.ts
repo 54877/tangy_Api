@@ -11,6 +11,7 @@ export type CreateMediaUploadInput = {
   method: "standard";
   expiresAt: Date;
   sortOrder: number;
+  fileName: string;
 };
 
 export const createMediaUploadDb = async (input: CreateMediaUploadInput) =>

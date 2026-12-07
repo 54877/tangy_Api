@@ -120,7 +120,7 @@ export const getMyCourseDb = async (userId: string) => {
       category: { select: { CategoryName: true } },
       mediaUploads: {
         where: { status: MediaUploadStatus.READY },
-        select: { uploadId: true, path: true, duration: true },
+        select: { uploadId: true, path: true, duration: true, fileName: true },
         orderBy: { createdAt: "desc" },
       },
     },
@@ -142,7 +142,7 @@ export const getMyCourseDetailByIdDb = async (id: string, userId: string) =>
       category: { select: { CategoryName: true } },
       mediaUploads: {
         where: { status: MediaUploadStatus.READY },
-        select: { uploadId: true, path: true, duration: true },
+        select: { uploadId: true, path: true, duration: true, fileName: true },
         orderBy: { createdAt: "desc" },
       },
     },

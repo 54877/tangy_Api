@@ -158,6 +158,7 @@ model mediaUploadTable {
   method       String
   duration     String?
   sortOrder    Int?              @map("sort_order")
+  fileName     String?           @map("file_name") @db.VarChar(255)
   errorMessage String?           @map("error_message")
   status       MediaUploadStatus @default(PENDING_UPLOAD)
   createdAt    DateTime          @default(now()) @map("created_at")

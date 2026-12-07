@@ -6,6 +6,7 @@ type CourseMedia = {
     uploadId: string;
     path: string;
     duration: string | null;
+    fileName: string | null;
   }[];
 };
 
@@ -21,8 +22,9 @@ export const getCourseMediaUrls = async <T extends CourseMedia>(course: T) => {
 
   return {
     imageUrl: courseWithImageUrl.imageUrl,
-    videos: videosWithUrl.map(({ uploadId, videoUrl }) => ({
+    videos: videosWithUrl.map(({ uploadId, fileName, videoUrl }) => ({
       videoId: uploadId,
+      fileName,
       videoUrl,
     })),
     duration: videosWithUrl.reduce(
