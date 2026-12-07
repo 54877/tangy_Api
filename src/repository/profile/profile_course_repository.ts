@@ -140,10 +140,11 @@ export const getMyCourseDetailByIdDb = async (id: string, userId: string) =>
         select: { tag: { select: { label: true } } },
       },
       category: { select: { CategoryName: true } },
+      user: { select: { userName: true } },
       mediaUploads: {
         where: { status: MediaUploadStatus.READY },
         select: { uploadId: true, path: true, duration: true, fileName: true },
-        orderBy: { createdAt: "desc" },
+        orderBy: { sortOrder: "asc" },
       },
     },
   });

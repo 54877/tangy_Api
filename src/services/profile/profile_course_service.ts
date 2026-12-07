@@ -8,7 +8,7 @@ import {
   getReadyMediaUploadsForCourse,
 } from "../../repository/profile/profile_course_repository";
 import { AppError } from "../../utils/errors";
-import { getCourseMediaUrls } from "../../utils/courseMedia";
+import { getCourseMediaUrls, formatCourseVideos } from "../../utils/courseMedia";
 import { useImageRuler } from "../../utils/image/imageValidation";
 import { uploadCourseImage } from "../../utils/image/uploadCourseImage";
 import { deleteCourseFile } from "../../utils/supabase/removeSupabaseStorage";
@@ -31,7 +31,10 @@ export const videosValidate = (
   );
 
   const invalidIndex = videoIds.findIndex(
-    (uploadId) => !uploadsById.get(uploadId)?.duration,
+    (uploadId) => {
+      const duration = uploadsById.get(uploadId)?.duration;
+      return duration === null || duration === undefined || duration === "";
+    },
   );
 
   if (invalidIndex !== -1) {
@@ -136,14 +139,16 @@ export const getMyCourseDetailByIdLogic = async (
 
   const courseMedia = await getCourseMediaUrls(course);
 
-  const { mediaUploads, courseTags, category, ...courseDetails } = course;
+  const { mediaUploads, courseTags, category, user, ...courseDetails } = course;
 
   return {
     ...courseDetails,
     ...courseMedia,
+    videos: formatCourseVideos(mediaUploads, courseMedia.videos),
     category: category?.CategoryName ?? null,
     tags: courseTags.map(({ tag }) => tag.label),
     tagsKey: course.tagsKey,
+    userName: user.userName,
   };
 };
 
@@ -197,7 +202,10 @@ export const reReviewMyCourseLogic = async ({
   if (videoId && !videoUpload) {
     throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videoId");
   }
-  if (videoUpload && !videoUpload.duration) {
+  if (
+    videoUpload &&
+    (videoUpload.duration === null || videoUpload.duration === "")
+  ) {
     throw new AppError("影片驗證資料不完整，請重新上傳", 400, "videoId");
   }
 

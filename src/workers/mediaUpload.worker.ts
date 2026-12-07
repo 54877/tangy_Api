@@ -52,14 +52,18 @@ export const mediaUploadWorker = new Worker<MediaVerificationJob>(
               .download(upload.path);
             if (error || !data) throw new Error("下載影片失敗");
 
-            const extension = upload.contentType === "video/mp4" ? ".mp4" : ".webm";
+            const extension =
+              upload.contentType === "video/mp4" ? ".mp4" : ".webm";
             tempPath = join(tmpdir(), `${randomUUID()}${extension}`);
             await writeFile(tempPath, Buffer.from(await data.arrayBuffer()));
-            const duration = await validateVideoFile(tempPath, upload.contentType);
+            const duration = await validateVideoFile(
+              tempPath,
+              upload.contentType,
+            );
             await updateMediaUploadVerification(
               uploadId,
               MediaUploadStatus.READY,
-              String(duration),
+              String(Math.floor(duration)),
               null,
             );
           } finally {
@@ -99,7 +103,11 @@ export const mediaUploadWorker = new Worker<MediaVerificationJob>(
         });
       }
 
-      throw new AppError(message, error instanceof AppError ? error.statusCode : 500, "videos");
+      throw new AppError(
+        message,
+        error instanceof AppError ? error.statusCode : 500,
+        "videos",
+      );
     }
   },
   {
