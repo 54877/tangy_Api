@@ -60,7 +60,7 @@ export const getCourseDetailByIdDb = async (id: string) =>
       mediaUploads: {
         where: { status: MediaUploadStatus.READY },
         select: { uploadId: true, path: true, duration: true, fileName: true },
-        orderBy: { createdAt: "desc" },
+        orderBy: { sortOrder: "asc" },
       },
     },
   });

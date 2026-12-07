@@ -8,7 +8,7 @@ import {
 } from "../../repository/backstage/backStage_course_repository";
 import { AppError } from "../../utils/errors";
 import { deleteCourseFile } from "../../utils/supabase/removeSupabaseStorage";
-import { getCourseMediaUrls } from "../../utils/courseMedia";
+import { getCourseMediaUrls, getVideoTitle } from "../../utils/courseMedia";
 import { CourseType } from "../../types/profileType";
 
 export const getCoursesForAdminLogic = async () => {
@@ -65,6 +65,11 @@ export const getAdminCourseByIdLogic = async (id: string) => {
   return {
     ...courseDetails,
     ...courseMedia,
+    videos: courseMedia.videos.map(({ fileName, videoUrl }, index) => ({
+      title: getVideoTitle(fileName),
+      videoUrl,
+      duration: course.mediaUploads[index]?.duration ?? null,
+    })),
     category: category.CategoryName,
     tags: courseTags.map(({ tag }) => tag.label),
     userName: user.userName,
