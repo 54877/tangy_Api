@@ -19,7 +19,7 @@ import { Prisma } from "@prisma/client";
 
 type VideoUpload = Pick<
   Prisma.mediaUploadTableGetPayload<object>,
-  "uploadId" | "duration"
+  "uploadId" | "duration" | "sortOrder"
 >;
 
 export const videosValidate = (
@@ -30,16 +30,26 @@ export const videosValidate = (
     videoUploads.map((upload) => [upload.uploadId, upload]),
   );
 
-  const invalidIndex = videoIds.findIndex((uploadId) => {
-    const upload = uploadsById.get(uploadId);
-    return !upload?.duration;
-  });
+  const invalidIndex = videoIds.findIndex(
+    (uploadId) => !uploadsById.get(uploadId)?.duration,
+  );
 
   if (invalidIndex !== -1) {
     throw new AppError(
       `第 ${invalidIndex + 1} 部影片不存在、尚未驗證完成或已被使用`,
       400,
       `videos`,
+    );
+  }
+
+  const changedOrderIndex = videoIds.findIndex(
+    (uploadId, index) => uploadsById.get(uploadId)?.sortOrder !== index,
+  );
+  if (changedOrderIndex !== -1) {
+    throw new AppError(
+      `第 ${changedOrderIndex + 1} 部影片順序與取得上傳授權時不同，請重新取得上傳授權`,
+      400,
+      "videos",
     );
   }
 

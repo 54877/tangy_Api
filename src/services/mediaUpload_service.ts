@@ -41,7 +41,7 @@ export const getMediaUploadStatus = async (
 
 //影片傳送supabase token建立
 const getSingleUploadToken = async (
-  input: UploadFileInput & { userId: string },
+  input: UploadFileInput & { userId: string; sortOrder: number },
 ) => {
   const uploadId = randomUUID();
   const extension = input.contentType === "video/mp4" ? "mp4" : "webm";
@@ -67,6 +67,7 @@ const getSingleUploadToken = async (
       contentType: input.contentType,
       method,
       expiresAt,
+      sortOrder: input.sortOrder,
     });
 
     return {
@@ -100,8 +101,8 @@ const getSingleUploadToken = async (
 // 依照 videos 陣列順序回傳每支影片的上傳授權。
 export const getUploadTokenLogic = async (input: GetUploadTokenInput) => {
   const results = await Promise.allSettled(
-    input.videos.map((video) =>
-      getSingleUploadToken({ ...video, userId: input.userId }),
+    input.videos.map((video, sortOrder) =>
+      getSingleUploadToken({ ...video, userId: input.userId, sortOrder }),
     ),
   );
 

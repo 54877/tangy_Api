@@ -207,16 +207,20 @@ export const createCourseDb = async ({
       },
     });
 
-    const claimed = await tx.mediaUploadTable.updateMany({
-      where: {
-        uploadId: { in: videoIds },
-        userId,
-        status: MediaUploadStatus.READY,
-        courseId: null,
-      },
-      data: { courseId: course.id },
-    });
-    if (claimed.count !== videoIds.length) {
+    const claimed = await Promise.all(
+      videoIds.map((uploadId, sortOrder) =>
+        tx.mediaUploadTable.updateMany({
+          where: {
+            uploadId,
+            userId,
+            status: MediaUploadStatus.READY,
+            courseId: null,
+          },
+          data: { courseId: course.id, sortOrder },
+        }),
+      ),
+    );
+    if (claimed.some((result) => result.count !== 1)) {
       throw new AppError("影片不存在、尚未驗證完成或已被使用", 400, "videos");
     }
   });
