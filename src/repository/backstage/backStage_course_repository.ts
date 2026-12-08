@@ -107,9 +107,6 @@ export const reviewCourseStatusDb = async (
             where: { courseId: id, status: MediaUploadStatus.READY },
             data: { courseId: null, status: MediaUploadStatus.FAILED },
           });
-          await tx.courseTable.delete({
-            where: { id },
-          });
           return false;
         }
         return true;

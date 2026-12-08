@@ -5,7 +5,7 @@ import {
   deleteCourse,
   getAdminCourseById,
   getCoursesForAdmin,
-  reviewCourse,
+  reviewCourseByAdmin,
 } from "../../controllers/backstage/backStage_course_controller";
 import { UuidIdSchema } from "../../validation/schemas/common.schema";
 import { reviewCourseSchema } from "../../validation/schemas/backstage/backStage_course.schema";
@@ -46,11 +46,11 @@ openapiRoute({
 
 openapiRoute({
   method: "put",
-  path: "/reviewCourse",
+  path: "/reviewCourseByAdmin",
   tags: ["Backstage / Courses"],
   needAuth: true,
   summary: "審核課程",
   schema: reviewCourseSchema,
-  handler: [asyncHandler(reviewCourse)],
+  handler: [asyncHandler(reviewCourseByAdmin)],
   router: backStageCourseRouter,
 });

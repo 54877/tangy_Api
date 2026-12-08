@@ -91,7 +91,7 @@ export const deleteCourseLogic = async (id: string) => {
   ]);
 };
 
-export const reviewCourseLogic = async (
+export const reviewCourseByAdminLogic = async (
   id: string,
   reviewStatus: CourseType["reviewStatus"],
   reviewContext: string,
@@ -110,12 +110,13 @@ export const reviewCourseLogic = async (
     throw new AppError("審核意見不能為空", 400, "reviewContext");
   }
 
-  const isApproved = await reviewCourseStatusDb(
+  const shouldDeleteMedia = await reviewCourseStatusDb(
     id,
     reviewStatus,
     reviewContext,
   );
-  if (!isApproved) {
+
+  if (!shouldDeleteMedia) {
     await Promise.allSettled([
       deleteCourseFile("course", imageKey),
       ...videoUploads.map((upload) =>

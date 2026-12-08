@@ -2,7 +2,7 @@ import {
   deleteCourseLogic,
   getAdminCourseByIdLogic,
   getCoursesForAdminLogic,
-  reviewCourseLogic,
+  reviewCourseByAdminLogic,
 } from "../../services/backstage/backStage_course_service";
 import { JwtAsyncFunction } from "../../types/asyncType";
 import { success } from "../../utils/success";
@@ -20,11 +20,11 @@ export const deleteCourse: JwtAsyncFunction = async (req, res) => {
   success(res, 200, await deleteCourseLogic(req.body.id));
 };
 
-export const reviewCourse: JwtAsyncFunction = async (req, res) => {
+export const reviewCourseByAdmin: JwtAsyncFunction = async (req, res) => {
   success(
     res,
     200,
-    await reviewCourseLogic(
+    await reviewCourseByAdminLogic(
       req.body.id,
       req.body.reviewStatus,
       req.body.reviewContext ?? "",
