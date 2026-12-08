@@ -29,7 +29,11 @@ export const deleteCourseByIdDb = async (id: string) => {
     return await prisma.$transaction(async (tx) => {
       await tx.mediaUploadTable.updateMany({
         where: { courseId: id, status: MediaUploadStatus.READY },
-        data: { courseId: null, status: MediaUploadStatus.FAILED },
+        data: {
+          courseId: null,
+          status: MediaUploadStatus.FAILED,
+          errorMessage: "課程已被刪除",
+        },
       });
       return tx.courseTable.delete({ where: { id } });
     });
