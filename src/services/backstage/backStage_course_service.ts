@@ -8,7 +8,10 @@ import {
 } from "../../repository/backstage/backStage_course_repository";
 import { AppError } from "../../utils/errors";
 import { deleteCourseFile } from "../../utils/supabase/removeSupabaseStorage";
-import { getCourseMediaUrls, formatCourseVideos } from "../../utils/courseMedia";
+import {
+  getCourseMediaUrls,
+  formatCourseVideos,
+} from "../../utils/courseMedia";
 import { CourseType } from "../../types/profileType";
 
 export const getCoursesForAdminLogic = async () => {
@@ -54,13 +57,7 @@ export const getAdminCourseByIdLogic = async (id: string) => {
 
   const courseMedia = await getCourseMediaUrls(course);
 
-  const {
-    mediaUploads,
-    courseTags,
-    category,
-    user,
-    ...courseDetails
-  } = course;
+  const { mediaUploads, courseTags, category, user, ...courseDetails } = course;
 
   return {
     ...courseDetails,
@@ -83,12 +80,20 @@ export const deleteCourseLogic = async (id: string) => {
     throw new AppError("刪除課程失敗", 500);
   }
 
-  await Promise.all([
+  const results = await Promise.allSettled([
     ...course.mediaUploads.map((upload) =>
       deleteCourseFile(upload.bucket, upload.path),
     ),
     deleteCourseFile("course", course.imageUrl),
   ]);
+
+  const failures = results.flatMap((result, index) =>
+    result.status === "rejected" ? [{ index, reason: result.reason }] : [],
+  );
+
+  if (failures.length > 0) {
+    console.log({ failures }, "課程檔案清理失敗");
+  }
 };
 
 export const reviewCourseByAdminLogic = async (
@@ -119,9 +124,7 @@ export const reviewCourseByAdminLogic = async (
   if (!shouldDeleteMedia) {
     await Promise.allSettled([
       deleteCourseFile("course", imageKey),
-      ...videoUploads.map((upload) =>
-        deleteCourseFile("videos", upload.path),
-      ),
+      ...videoUploads.map((upload) => deleteCourseFile("videos", upload.path)),
     ]);
   }
 };
