@@ -8,7 +8,10 @@ import {
   getReadyMediaUploadsForCourse,
 } from "../../repository/profile/profile_course_repository";
 import { AppError } from "../../utils/errors";
-import { getCourseMediaUrls, formatCourseVideos } from "../../utils/courseMedia";
+import {
+  getCourseMediaUrls,
+  formatCourseVideos,
+} from "../../utils/courseMedia";
 import { useImageRuler } from "../../utils/image/imageValidation";
 import { uploadCourseImage } from "../../utils/image/uploadCourseImage";
 import { deleteCourseFile } from "../../utils/supabase/removeSupabaseStorage";
@@ -30,12 +33,10 @@ export const videosValidate = (
     videoUploads.map((upload) => [upload.uploadId, upload]),
   );
 
-  const invalidIndex = videoIds.findIndex(
-    (uploadId) => {
-      const duration = uploadsById.get(uploadId)?.duration;
-      return duration === null || duration === undefined || duration === "";
-    },
-  );
+  const invalidIndex = videoIds.findIndex((uploadId) => {
+    const duration = uploadsById.get(uploadId)?.duration;
+    return duration === null || duration === undefined || duration === "";
+  });
 
   if (invalidIndex !== -1) {
     throw new AppError(
