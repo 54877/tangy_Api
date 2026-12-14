@@ -1,6 +1,6 @@
 import express from "express";
 import { authMiddleware } from "../../middlewares/auth";
-import { userRateLimit } from "../../middlewares/userRateLimit";
+import { rateLimitFactory } from "../../middlewares/rateLimitFactory";
 import {
   createCourse,
   getMyCourseDetailById,
@@ -48,7 +48,7 @@ openapiRoute({
   summary: "重新送審課程",
   formData: true,
   middlewares: [
-    userRateLimit(3_000, 1),
+    ...rateLimitFactory.limits("re-review-course", { user: "level3" }),
     imageUploadType,
     upload.single("image"),
   ],

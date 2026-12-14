@@ -11,6 +11,7 @@ import {
   uploadIdsSchema,
   getUploadTokenSchema,
 } from "../validation/schemas/mediaUpload.schena";
+import { rateLimitFactory } from "../middlewares/rateLimitFactory";
 
 export const mediaUploadRouter = express.Router();
 
@@ -23,6 +24,7 @@ openapiRoute({
   needAuth: true,
   summary: "取得授權",
   schema: getUploadTokenSchema,
+  middlewares: rateLimitFactory.limits("upload-token", { user: "level4" }),
   handler: [asyncHandler(getToken)],
   router: mediaUploadRouter,
 });
@@ -34,6 +36,7 @@ openapiRoute({
   needAuth: true,
   summary: "查詢多個影片驗證狀態",
   schema: uploadIdsSchema,
+  middlewares: rateLimitFactory.limits("upload-status", { user: "level2" }),
   handler: [asyncHandler(getMediaUploadStatus)],
   router: mediaUploadRouter,
 });
@@ -45,6 +48,10 @@ openapiRoute({
   needAuth: true,
   summary: "批次完成影片上傳確認",
   schema: uploadIdsSchema,
+  middlewares: rateLimitFactory.limits(
+    "upload-verification",
+    { user: "level4" },
+  ),
   handler: [asyncHandler(checkComplete)],
   router: mediaUploadRouter,
 });

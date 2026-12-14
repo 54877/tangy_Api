@@ -16,7 +16,7 @@ export const validateCourseFields = async ({
   tagsKey: string[];
   categoryKey: string;
 }) => {
-  if (Number(price) > Number(originalPrice)) {
+  if (Number(price) >= Number(originalPrice)) {
     throw new AppError("價格不可高於原價", 400, "price");
   }
 

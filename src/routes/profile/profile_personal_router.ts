@@ -19,6 +19,7 @@ import {
   updatePasswordScheme,
 } from "../../validation/schemas/profile.schema";
 import { createImageSchema } from "../../validation/utils/imageSchema";
+import { rateLimitFactory } from "../../middlewares/rateLimitFactory";
 
 export const profilePersonalRouter = express.Router();
 
@@ -65,6 +66,11 @@ openapiRoute({
   needAuth: true,
   schema: updatePasswordScheme,
   summary: "更新密碼(已登入)",
+  middlewares: rateLimitFactory.limits(
+    "update-password",
+    { ip: "level4", user: "level4" },
+    "closed",
+  ),
   handler: [asyncHandler(updatePassword)],
   router: profilePersonalRouter,
 });
@@ -76,6 +82,11 @@ openapiRoute({
   needAuth: true,
   summary: "sv寄信驗證",
   schema: svEmail,
+  middlewares: rateLimitFactory.limits(
+    "send-secondary-verification-email",
+    { ip: "level4", account: "level4", user: "level4" },
+    "closed",
+  ),
   handler: [asyncHandler(sendSVEmailControllers)],
   router: profilePersonalRouter,
 });
@@ -87,6 +98,11 @@ openapiRoute({
   needAuth: true,
   summary: "開啟2FA",
   schema: svOpen,
+  middlewares: rateLimitFactory.limits(
+    "enable-2fa",
+    { ip: "level4", user: "level4" },
+    "closed",
+  ),
   handler: [asyncHandler(svControllers)],
   router: profilePersonalRouter,
 });
@@ -97,6 +113,11 @@ openapiRoute({
   tags: ["Profile / Person"],
   needAuth: true,
   summary: "關閉2FA",
+  middlewares: rateLimitFactory.limits(
+    "disable-2fa",
+    { ip: "level4", user: "level4" },
+    "closed",
+  ),
   handler: [asyncHandler(svCloseControllers)],
   router: profilePersonalRouter,
 });
