@@ -22,7 +22,9 @@ const requestIpKey = (req: Request): string =>
   req.ip ? ipKeyGenerator(req.ip) : "unknown-ip";
 
 const emailKey = (req: Request): string => {
-  const email = String(req.body?.email ?? "").trim().toLowerCase();
+  const email = String(req.body?.email ?? "")
+    .trim()
+    .toLowerCase();
   if (!email) return `ip:${requestIpKey(req)}`;
   return `email:${createHash("sha256").update(email).digest("hex")}`;
 };
@@ -84,7 +86,7 @@ export const rateLimitLevels = {
   level1: { windowMs: ONE_MINUTE_MS, limit: 1_200 },
   level2: { windowMs: ONE_MINUTE_MS, limit: 120 },
   level3: { windowMs: FIFTEEN_MINUTES_MS, limit: 20 },
-  level4: { windowMs: FIFTEEN_MINUTES_MS, limit: 5 },
+  level4: { windowMs: FIFTEEN_MINUTES_MS, limit: 10 },
 } as const;
 
 type RateLimitTier = keyof typeof rateLimitLevels;
